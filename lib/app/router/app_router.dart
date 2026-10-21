@@ -1,0 +1,96 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liftflow/app/router/app_route_guard.dart';
+import 'package:liftflow/app/router/app_route_paths.dart';
+import 'package:liftflow/app/router/router_refresh_notifier.dart';
+import 'package:liftflow/app/shell/liftflow_shell.dart';
+import 'package:liftflow/app/state/app_access_controller.dart';
+import 'package:liftflow/features/foundation/presentation/foundation_destination_screen.dart';
+import 'package:liftflow/features/welcome/presentation/welcome_screen.dart';
+import 'package:liftflow/features/workout/application/workout_providers.dart';
+import 'package:liftflow/features/workout/presentation/screens/today_workout_screen.dart';
+
+final routerRefreshProvider = Provider<RouterRefreshNotifier>((ref) {
+  final notifier = RouterRefreshNotifier();
+  ref.listen(appAccessProvider, (_, _) => notifier.refresh());
+  ref.onDispose(notifier.dispose);
+  return notifier;
+});
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = ref.watch(routerRefreshProvider);
+  final workoutRepository = ref.watch(workoutRepositoryProvider);
+
+  return GoRouter(
+    initialLocation: AppRoutePaths.welcome,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) =>
+        resolveAppRedirect(ref.read(appAccessProvider), state.uri.path),
+    errorBuilder: (context, state) => FoundationDestinationScreen(
+      title: 'WE LOST THAT ROUTE',
+      message: state.error?.toString() ?? 'This screen is not available.',
+      showBackButton: true,
+    ),
+    routes: [
+      GoRoute(
+        path: AppRoutePaths.welcome,
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutePaths.accountAccess,
+        builder: (context, state) => const FoundationDestinationScreen(
+          title: 'YOUR STRONGER STARTS HERE',
+          message: 'Secure account access is intentionally not simulated in this foundation build. Apple and email authentication are connected in the approved authentication phase.',
+          showBackButton: true,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutePaths.onboarding,
+        builder: (context, state) => const FoundationDestinationScreen(
+          title: 'BUILDING YOUR PROFILE',
+          message: 'The validated, resumable onboarding flow is implemented in its approved phase.',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutePaths.generatingPlan,
+        builder: (context, state) => const FoundationDestinationScreen(
+          title: 'PREPARING YOUR PLAN',
+          message: 'Server-side generation is added only after onboarding and backend security are in place.',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutePaths.lockedPlan,
+        builder: (context, state) => const FoundationDestinationScreen(
+          title: 'YOUR PLAN IS LOCKED',
+          message: 'The secure personalized preview and verified subscription unlock are implemented in their approved phases.',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutePaths.plan,
+        builder: (context, state) => const FoundationDestinationScreen(
+          title: 'YOUR TRAINING PLAN',
+          message: 'Full plan details are shown here only after verified entitlement.',
+        ),
+      ),
+      ShellRoute(
+        builder: (context, state, child) =>
+            LiftFlowShell(location: state.uri.path, child: child),
+        routes: [
+          GoRoute(
+            path: AppRoutePaths.today,
+            builder: (context, state) =>
+                TodayWorkoutScreen(repository: workoutRepository),
+          ),
+          GoRoute(
+            path: AppRoutePaths.progress,
+            builder: (context, state) => const ProgressFoundationScreen(),
+          ),
+          GoRoute(
+            path: AppRoutePaths.you,
+            builder: (context, state) => const ProfileFoundationScreen(),
+          ),
+        ],
+      ),
+    ],
+  );
+});

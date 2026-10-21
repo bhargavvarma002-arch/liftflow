@@ -33,7 +33,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
     final controller = _sessionController ??= WorkoutSessionController(
       plan: _plan,
     );
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute(
         builder: (_) => ActiveWorkoutScreen(controller: controller),
       ),
@@ -213,8 +213,9 @@ class _WorkoutHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: AppColors.navy,
+        color: AppColors.surfaceRaised,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

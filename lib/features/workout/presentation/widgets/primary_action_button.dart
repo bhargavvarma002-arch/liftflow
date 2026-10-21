@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liftflow/shared/design_system/primary_lime_button.dart';
 
 class PrimaryActionButton extends StatelessWidget {
   const PrimaryActionButton({
@@ -14,18 +15,11 @@ class PrimaryActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
+    return PrimaryLimeButton(
       key: ValueKey(label),
+      label: label,
+      icon: icon,
       onPressed: onPressed,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          if (icon != null) ...[const SizedBox(width: 8), Icon(icon, size: 20)],
-        ],
-      ),
     );
   }
 }

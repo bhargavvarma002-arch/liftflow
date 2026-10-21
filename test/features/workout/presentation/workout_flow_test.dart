@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liftflow/app/config/app_config.dart';
 import 'package:liftflow/app/liftflow_app.dart';
+import 'package:liftflow/features/workout/application/workout_providers.dart';
 import 'package:liftflow/features/workout/domain/models/exercise_prescription.dart';
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
 
 void main() {
   testWidgets('completes the three-screen workout flow', (tester) async {
-    await tester.pumpWidget(LiftFlowApp(repository: _SingleSetRepository()));
+    await _pumpWorkoutApp(tester);
 
     expect(find.text("Today's Workout"), findsOneWidget);
     expect(find.text('Start Workout'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.tap(find.text('Start Workout'));
     await tester.pumpAndSettle();
 
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('Complete Set'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
 
     await tester.tap(find.text('Complete Set'));
     await tester.pumpAndSettle();
@@ -24,6 +29,7 @@ void main() {
     expect(find.text('Workout Complete'), findsOneWidget);
     expect(find.text('Strong work.'), findsOneWidget);
     expect(find.text('480 kg'), findsWidgets);
+    expect(find.byType(NavigationBar), findsNothing);
 
     await tester.tap(find.text('Undo last set'));
     await tester.pumpAndSettle();
@@ -38,6 +44,7 @@ void main() {
 
     expect(find.text("Today's Workout"), findsOneWidget);
     expect(find.text('Start Workout'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('today screen fits a compact mobile viewport', (tester) async {
@@ -46,7 +53,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(LiftFlowApp(repository: _SingleSetRepository()));
+    await _pumpWorkoutApp(tester);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -61,6 +68,23 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Workout Complete'), findsOneWidget);
   });
+}
+
+Future<void> _pumpWorkoutApp(WidgetTester tester) {
+  return tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appConfigProvider.overrideWithValue(
+          const AppConfig(
+            environment: AppEnvironment.development,
+            enableFoundationPreview: true,
+          ),
+        ),
+        workoutRepositoryProvider.overrideWithValue(_SingleSetRepository()),
+      ],
+      child: const LiftFlowApp(),
+    ),
+  );
 }
 
 class _SingleSetRepository implements WorkoutRepository {

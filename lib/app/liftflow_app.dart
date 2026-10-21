@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liftflow/app/router/app_router.dart';
 import 'package:liftflow/app/theme/app_theme.dart';
-import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
-import 'package:liftflow/features/workout/presentation/screens/today_workout_screen.dart';
 
-class LiftFlowApp extends StatelessWidget {
-  const LiftFlowApp({super.key, required this.repository});
-
-  final WorkoutRepository repository;
+class LiftFlowApp extends ConsumerWidget {
+  const LiftFlowApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+    return MaterialApp.router(
       title: 'LiftFlow',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: TodayWorkoutScreen(repository: repository),
+      theme: AppTheme.dark,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.dark,
+      routerConfig: router,
     );
   }
 }
