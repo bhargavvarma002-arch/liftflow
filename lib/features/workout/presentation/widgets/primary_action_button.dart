@@ -5,13 +5,15 @@ class PrimaryActionButton extends StatelessWidget {
   const PrimaryActionButton({
     super.key,
     required this.label,
-    required this.onPressed,
+    this.onPressed,
     this.icon,
+    this.isLoading = false,
   });
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final IconData? icon;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +22,7 @@ class PrimaryActionButton extends StatelessWidget {
       label: label,
       icon: icon,
       onPressed: onPressed,
+      isLoading: isLoading,
     );
   }
 }

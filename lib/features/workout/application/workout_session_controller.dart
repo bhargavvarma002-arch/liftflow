@@ -2,170 +2,183 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:liftflow/features/workout/domain/models/logged_set.dart';
-import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:liftflow/features/workout/domain/models/workout_session_state.dart';
+import 'package:liftflow/features/workout/domain/repositories/workout_session_repository.dart';
 
 typedef NowProvider = DateTime Function();
 
 class WorkoutSessionController extends ChangeNotifier {
-  WorkoutSessionController({
-    required WorkoutPlan plan,
+  factory WorkoutSessionController({
+    required WorkoutSessionState initialState,
+    required WorkoutSessionRepository repository,
     NowProvider? now,
-    this.enableHaptics = true,
-  }) : _now = now ?? DateTime.now,
-       _state = WorkoutSessionState.initial(plan, (now ?? DateTime.now)());
+    bool enableHaptics = true,
+  }) {
+    return WorkoutSessionController._(
+      initialState,
+      repository,
+      now ?? DateTime.now,
+      enableHaptics,
+    );
+  }
 
+  WorkoutSessionController._(
+    this._state,
+    this._repository,
+    this._now,
+    this.enableHaptics,
+  ) {
+    if (remainingRest > Duration.zero) {
+      _startRestTicker();
+    }
+  }
+
+  final WorkoutSessionRepository _repository;
   final NowProvider _now;
   final bool enableHaptics;
   WorkoutSessionState _state;
-  WorkoutSessionState? _stateBeforeLastCompletion;
   Timer? _restTimer;
+  bool _isSaving = false;
+  String? _errorMessage;
 
   WorkoutSessionState get state => _state;
 
-  bool get canUndo => _stateBeforeLastCompletion != null;
+  bool get canUndo => _state.completedSets.isNotEmpty;
+
+  bool get isSaving => _isSaving;
+
+  String? get errorMessage => _errorMessage;
 
   Duration get remainingRest => _state.remainingRest(_now());
 
-  void adjustWeight(double deltaKg) {
-    if (_state.isCompleted) {
+  Future<void> adjustWeight(double deltaKg) async {
+    if (_state.isCompleted || _isSaving) {
       return;
     }
     final adjusted = (_state.currentWeightKg + deltaKg).clamp(0, 999);
-    _state = _copyState(currentWeightKg: adjusted.toDouble());
-    notifyListeners();
+    await _mutate(
+      () => _repository.updateDraft(
+        state: _state,
+        weightKg: adjusted.toDouble(),
+        reps: _state.currentReps,
+      ),
+    );
   }
 
-  void adjustReps(int delta) {
-    if (_state.isCompleted) {
+  Future<void> adjustReps(int delta) async {
+    if (_state.isCompleted || _isSaving) {
       return;
     }
     final adjusted = (_state.currentReps + delta).clamp(1, 99);
-    _state = _copyState(currentReps: adjusted.toInt());
-    notifyListeners();
+    await _mutate(
+      () => _repository.updateDraft(
+        state: _state,
+        weightKg: _state.currentWeightKg,
+        reps: adjusted.toInt(),
+      ),
+    );
   }
 
-  void completeCurrentSet() {
-    if (_state.isCompleted) {
-      return;
+  Future<bool> completeCurrentSet() async {
+    if (_state.isCompleted || _isSaving) {
+      return false;
     }
 
-    _stateBeforeLastCompletion = _state;
-    final completedAt = _now();
-    final activeExercise = _state.activeExercise;
-    final loggedSet = LoggedSet(
-      exerciseId: activeExercise.id,
-      setNumber: _state.activeSetIndex + 1,
-      reps: _state.currentReps,
-      weightKg: _state.currentWeightKg,
-      completedAt: completedAt,
+    final persisted = await _mutate(
+      () => _repository.logCurrentSet(state: _state),
     );
-    final completedSets = [..._state.completedSets, loggedSet];
-    final isLastSet = completedSets.length == _state.plan.totalSets;
+    if (!persisted) {
+      return false;
+    }
 
-    if (isLastSet) {
+    if (_state.isCompleted) {
       _restTimer?.cancel();
-      _state = WorkoutSessionState(
-        plan: _state.plan,
-        startedAt: _state.startedAt,
-        activeExerciseIndex: _state.activeExerciseIndex,
-        activeSetIndex: _state.activeSetIndex,
-        currentWeightKg: _state.currentWeightKg,
-        currentReps: _state.currentReps,
-        completedSets: List.unmodifiable(completedSets),
-        status: WorkoutSessionStatus.completed,
-        completedDuration: completedAt.difference(_state.startedAt),
-      );
-    } else {
-      var nextExerciseIndex = _state.activeExerciseIndex;
-      var nextSetIndex = _state.activeSetIndex + 1;
-      if (nextSetIndex >= activeExercise.targetSets) {
-        nextExerciseIndex += 1;
-        nextSetIndex = 0;
-      }
-      final nextExercise = _state.plan.exercises[nextExerciseIndex];
-      _state = WorkoutSessionState(
-        plan: _state.plan,
-        startedAt: _state.startedAt,
-        activeExerciseIndex: nextExerciseIndex,
-        activeSetIndex: nextSetIndex,
-        currentWeightKg: nextExercise.targetWeightKg,
-        currentReps: nextExercise.targetReps,
-        completedSets: List.unmodifiable(completedSets),
-        status: WorkoutSessionStatus.active,
-        restEndsAt: completedAt.add(activeExercise.restDuration),
-      );
+    } else if (remainingRest > Duration.zero) {
       _startRestTicker();
     }
-
     if (enableHaptics) {
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
     }
-    notifyListeners();
+    return true;
   }
 
-  void undoLastSet() {
-    final previousState = _stateBeforeLastCompletion;
-    if (previousState == null) {
+  Future<void> undoLastSet() async {
+    if (!canUndo || _isSaving) {
       return;
     }
     _restTimer?.cancel();
-    _state = previousState;
-    _stateBeforeLastCompletion = null;
-    notifyListeners();
+    final persisted = await _mutate(() => _repository.undoLastSet(_state));
+    if (persisted && remainingRest > Duration.zero) {
+      _startRestTicker();
+    }
   }
 
-  void skipRest() {
-    if (_state.restEndsAt == null) {
+  Future<void> skipRest() async {
+    if (_state.restEndsAt == null || _isSaving) {
       return;
     }
     _restTimer?.cancel();
-    _state = _copyState(clearRest: true);
-    notifyListeners();
+    await _mutate(() => _repository.clearRest(_state));
   }
 
-  void refreshRestTimer() {
+  Future<void> refreshRestTimer() async {
     if (_state.restEndsAt == null) {
       return;
     }
     if (remainingRest == Duration.zero) {
-      _restTimer?.cancel();
-      _state = _copyState(clearRest: true);
+      await _clearExpiredRest();
     } else {
       _startRestTicker();
+      notifyListeners();
     }
+  }
+
+  void clearError() {
+    if (_errorMessage == null) {
+      return;
+    }
+    _errorMessage = null;
     notifyListeners();
+  }
+
+  Future<bool> _mutate(Future<WorkoutSessionState> Function() operation) async {
+    if (_isSaving) {
+      return false;
+    }
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _state = await operation();
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Workout persistence failed: $error\n$stackTrace');
+      _errorMessage =
+          'Your set was not saved. Nothing was changed—please try again.';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _clearExpiredRest() async {
+    _restTimer?.cancel();
+    if (_isSaving) {
+      return;
+    }
+    await _mutate(() => _repository.clearRest(_state));
   }
 
   void _startRestTicker() {
     _restTimer?.cancel();
     _restTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (remainingRest == Duration.zero) {
-        _restTimer?.cancel();
-        _state = _copyState(clearRest: true);
+        unawaited(_clearExpiredRest());
+      } else {
+        notifyListeners();
       }
-      notifyListeners();
     });
-  }
-
-  WorkoutSessionState _copyState({
-    double? currentWeightKg,
-    int? currentReps,
-    bool clearRest = false,
-  }) {
-    return WorkoutSessionState(
-      plan: _state.plan,
-      startedAt: _state.startedAt,
-      activeExerciseIndex: _state.activeExerciseIndex,
-      activeSetIndex: _state.activeSetIndex,
-      currentWeightKg: currentWeightKg ?? _state.currentWeightKg,
-      currentReps: currentReps ?? _state.currentReps,
-      completedSets: _state.completedSets,
-      status: _state.status,
-      restEndsAt: clearRest ? null : _state.restEndsAt,
-      completedDuration: _state.completedDuration,
-    );
   }
 
   @override

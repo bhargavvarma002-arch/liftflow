@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
@@ -34,12 +36,23 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      widget.controller.refreshRestTimer();
+      unawaited(widget.controller.refreshRestTimer());
     }
   }
 
   Future<void> _completeSet() async {
-    widget.controller.completeCurrentSet();
+    final saved = await widget.controller.completeCurrentSet();
+    if (!mounted) {
+      return;
+    }
+    if (!saved) {
+      final message = widget.controller.errorMessage;
+      if (message != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+      return;
+    }
     if (!widget.controller.state.isCompleted || _isNavigatingToSummary) {
       return;
     }
@@ -58,7 +71,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
       return;
     }
     if (result == WorkoutSummaryResult.undo) {
-      widget.controller.undoLastSet();
+      await widget.controller.undoLastSet();
       _isNavigatingToSummary = false;
       return;
     }
@@ -182,9 +195,21 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
-                            onPressed: widget.controller.undoLastSet,
+                            onPressed: widget.controller.isSaving
+                                ? null
+                                : widget.controller.undoLastSet,
                             icon: const Icon(Icons.undo_rounded, size: 18),
                             label: const Text('Undo last set'),
+                          ),
+                        ),
+                      ],
+                      if (widget.controller.errorMessage != null) ...[
+                        const SizedBox(height: AppSpacing.small),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            widget.controller.errorMessage!,
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         ),
                       ],
@@ -206,7 +231,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                   child: PrimaryActionButton(
                     label: 'Complete Set',
                     icon: CupertinoIcons.check_mark,
-                    onPressed: _completeSet,
+                    isLoading: widget.controller.isSaving,
+                    onPressed: widget.controller.isSaving ? null : _completeSet,
                   ),
                 ),
               ),

@@ -19,7 +19,6 @@ final routerRefreshProvider = Provider<RouterRefreshNotifier>((ref) {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = ref.watch(routerRefreshProvider);
-  final workoutRepository = ref.watch(workoutRepositoryProvider);
 
   return GoRouter(
     initialLocation: AppRoutePaths.welcome,
@@ -78,8 +77,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: AppRoutePaths.today,
-            builder: (context, state) =>
-                TodayWorkoutScreen(repository: workoutRepository),
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) => TodayWorkoutScreen(
+                repository: ref.watch(workoutRepositoryProvider),
+                sessionRepository: ref.watch(workoutSessionRepositoryProvider),
+              ),
+            ),
           ),
           GoRoute(
             path: AppRoutePaths.progress,

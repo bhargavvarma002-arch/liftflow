@@ -1,7 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liftflow/features/workout/data/mock_workout_repository.dart';
+import 'package:liftflow/app/config/app_config.dart';
+import 'package:liftflow/core/database/database_providers.dart';
+import 'package:liftflow/features/workout/data/local/drift_workout_store.dart';
+import 'package:liftflow/features/workout/domain/repositories/sync_outbox_repository.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
+import 'package:liftflow/features/workout/domain/repositories/workout_session_repository.dart';
+
+final driftWorkoutStoreProvider = Provider<DriftWorkoutStore>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return DriftWorkoutStore(
+    database: ref.watch(appDatabaseProvider),
+    seedDevelopmentFixture: config.enableFoundationPreview,
+  );
+});
 
 final workoutRepositoryProvider = Provider<WorkoutRepository>(
-  (ref) => MockWorkoutRepository(),
+  (ref) => ref.watch(driftWorkoutStoreProvider),
+);
+
+final workoutSessionRepositoryProvider = Provider<WorkoutSessionRepository>(
+  (ref) => ref.watch(driftWorkoutStoreProvider),
+);
+
+final syncOutboxRepositoryProvider = Provider<SyncOutboxRepository>(
+  (ref) => ref.watch(driftWorkoutStoreProvider),
 );

@@ -3,6 +3,8 @@ import 'package:liftflow/features/workout/domain/models/exercise_prescription.da
 class WorkoutPlan {
   const WorkoutPlan({
     required this.id,
+    required this.planId,
+    required this.version,
     required this.name,
     required this.focus,
     required this.scheduledDate,
@@ -10,7 +12,12 @@ class WorkoutPlan {
     required this.exercises,
   });
 
+  /// Immutable plan-version UUID.
   final String id;
+
+  /// Stable root plan UUID shared by all versions.
+  final String planId;
+  final int version;
   final String name;
   final String focus;
   final DateTime scheduledDate;

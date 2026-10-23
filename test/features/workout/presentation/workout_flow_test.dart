@@ -8,9 +8,12 @@ import 'package:liftflow/features/workout/domain/models/exercise_prescription.da
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
 
+import '../../../helpers/fake_workout_session_repository.dart';
+
 void main() {
   testWidgets('completes the three-screen workout flow', (tester) async {
     await _pumpWorkoutApp(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text("Today's Workout"), findsOneWidget);
     expect(find.text('Start Workout'), findsOneWidget);
@@ -71,6 +74,9 @@ void main() {
 }
 
 Future<void> _pumpWorkoutApp(WidgetTester tester) {
+  final sessionRepository = FakeWorkoutSessionRepository(
+    now: () => DateTime(2026, 10, 17, 9),
+  );
   return tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -81,6 +87,7 @@ Future<void> _pumpWorkoutApp(WidgetTester tester) {
           ),
         ),
         workoutRepositoryProvider.overrideWithValue(_SingleSetRepository()),
+        workoutSessionRepositoryProvider.overrideWithValue(sessionRepository),
       ],
       child: const LiftFlowApp(),
     ),
@@ -89,16 +96,19 @@ Future<void> _pumpWorkoutApp(WidgetTester tester) {
 
 class _SingleSetRepository implements WorkoutRepository {
   @override
-  WorkoutPlan getTodayWorkout() {
+  Future<WorkoutPlan> getTodayWorkout() async {
     return WorkoutPlan(
-      id: 'test-workout',
+      id: '00000000-0000-7000-8000-000000008002',
+      planId: '00000000-0000-7000-8000-000000008001',
+      version: 1,
       name: 'Test Workout',
       focus: 'Test focus',
       scheduledDate: DateTime(2026, 10, 17),
       estimatedDuration: const Duration(minutes: 20),
       exercises: const [
         ExercisePrescription(
-          id: 'bench-press',
+          id: '00000000-0000-7000-8000-000000008101',
+          prescriptionId: '00000000-0000-7000-8000-000000008201',
           name: 'Bench Press',
           targetSets: 1,
           targetReps: 8,

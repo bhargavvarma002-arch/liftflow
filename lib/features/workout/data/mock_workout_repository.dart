@@ -2,18 +2,23 @@ import 'package:liftflow/features/workout/domain/models/exercise_prescription.da
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
 
+@Deprecated(
+  'Use DriftWorkoutStore. This adapter is retained for test fixtures.',
+)
 class MockWorkoutRepository implements WorkoutRepository {
   @override
-  WorkoutPlan getTodayWorkout() {
+  Future<WorkoutPlan> getTodayWorkout() async {
     return WorkoutPlan(
-      id: 'upper-strength-a',
+      id: '00000000-0000-7000-8000-000000000002',
+      planId: '00000000-0000-7000-8000-000000000001',
+      version: 1,
       name: 'Upper Strength',
       focus: 'Chest, back & shoulders',
       scheduledDate: DateTime.now(),
       estimatedDuration: const Duration(minutes: 45),
       exercises: const [
         ExercisePrescription(
-          id: 'bench-press',
+          id: '00000000-0000-7000-8000-000000000101',
           name: 'Barbell Bench Press',
           targetSets: 3,
           targetReps: 8,
@@ -22,7 +27,7 @@ class MockWorkoutRepository implements WorkoutRepository {
           progressionIncrementKg: 2.5,
         ),
         ExercisePrescription(
-          id: 'barbell-row',
+          id: '00000000-0000-7000-8000-000000000102',
           name: 'Barbell Row',
           targetSets: 3,
           targetReps: 10,
@@ -31,7 +36,7 @@ class MockWorkoutRepository implements WorkoutRepository {
           progressionIncrementKg: 2.5,
         ),
         ExercisePrescription(
-          id: 'shoulder-press',
+          id: '00000000-0000-7000-8000-000000000103',
           name: 'Shoulder Press',
           targetSets: 3,
           targetReps: 8,
@@ -40,7 +45,7 @@ class MockWorkoutRepository implements WorkoutRepository {
           progressionIncrementKg: 2.5,
         ),
         ExercisePrescription(
-          id: 'lat-pulldown',
+          id: '00000000-0000-7000-8000-000000000104',
           name: 'Lat Pulldown',
           targetSets: 3,
           targetReps: 10,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
@@ -6,44 +8,112 @@ import 'package:liftflow/core/formatting/duration_formatter.dart';
 import 'package:liftflow/features/workout/application/workout_session_controller.dart';
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
+import 'package:liftflow/features/workout/domain/repositories/workout_session_repository.dart';
 import 'package:liftflow/features/workout/presentation/screens/active_workout_screen.dart';
 import 'package:liftflow/features/workout/presentation/widgets/exercise_preview_tile.dart';
 import 'package:liftflow/features/workout/presentation/widgets/primary_action_button.dart';
+import 'package:liftflow/shared/design_system/app_state_view.dart';
 
 class TodayWorkoutScreen extends StatefulWidget {
-  const TodayWorkoutScreen({super.key, required this.repository});
+  const TodayWorkoutScreen({
+    super.key,
+    required this.repository,
+    required this.sessionRepository,
+  });
 
   final WorkoutRepository repository;
+  final WorkoutSessionRepository sessionRepository;
 
   @override
   State<TodayWorkoutScreen> createState() => _TodayWorkoutScreenState();
 }
 
 class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
-  late final WorkoutPlan _plan;
+  WorkoutPlan? _plan;
   WorkoutSessionController? _sessionController;
+  bool _isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
-    _plan = widget.repository.getTodayWorkout();
+    unawaited(_loadLocalState());
+  }
+
+  Future<void> _loadLocalState() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final plan = await widget.repository.getTodayWorkout();
+      final recovered = await widget.sessionRepository.recoverActiveSession();
+      if (!mounted) {
+        return;
+      }
+      _sessionController?.dispose();
+      _sessionController = recovered == null
+          ? null
+          : WorkoutSessionController(
+              initialState: recovered,
+              repository: widget.sessionRepository,
+            );
+      setState(() {
+        _plan = recovered?.plan ?? plan;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadError = error.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _openWorkout() async {
-    final controller = _sessionController ??= WorkoutSessionController(
-      plan: _plan,
-    );
+    final plan = _plan;
+    if (plan == null) {
+      return;
+    }
+    var controller = _sessionController;
+    if (controller == null) {
+      try {
+        final session = await widget.sessionRepository.startSession(plan);
+        controller = WorkoutSessionController(
+          initialState: session,
+          repository: widget.sessionRepository,
+        );
+        _sessionController = controller;
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not start the workout. Please try again.'),
+          ),
+        );
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final activeController = controller;
     await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute(
-        builder: (_) => ActiveWorkoutScreen(controller: controller),
+        builder: (_) => ActiveWorkoutScreen(controller: activeController),
       ),
     );
 
     if (!mounted) {
       return;
     }
-    if (controller.state.isCompleted) {
-      controller.dispose();
+    if (activeController.state.isCompleted) {
+      activeController.dispose();
       _sessionController = null;
     }
     setState(() {});
@@ -57,6 +127,22 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        body: LoadingState(label: 'Restoring your workout'),
+      );
+    }
+    if (_loadError != null || _plan == null) {
+      return Scaffold(
+        body: ErrorState(
+          title: 'Could not open your local workout',
+          message: 'Your saved data remains on this device.',
+          onRetry: _loadLocalState,
+        ),
+      );
+    }
+
+    final plan = _plan!;
     final hasActiveSession = _sessionController != null;
 
     return Scaffold(
@@ -77,7 +163,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
                   sliver: SliverList.list(
                     children: [
                       Text(
-                        _formatDate(_plan.scheduledDate).toUpperCase(),
+                        _formatDate(plan.scheduledDate).toUpperCase(),
                         style: const TextStyle(
                           color: AppColors.blue,
                           fontSize: 12,
@@ -97,7 +183,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
                             ?.copyWith(color: AppColors.secondaryText),
                       ),
                       const SizedBox(height: AppSpacing.large),
-                      _WorkoutHero(plan: _plan),
+                      _WorkoutHero(plan: plan),
                       const SizedBox(height: AppSpacing.xLarge),
                       Row(
                         children: [
@@ -112,7 +198,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
                           const SizedBox(width: 12),
                           Flexible(
                             child: Text(
-                              '${_plan.totalSets} total sets',
+                              '${plan.totalSets} total sets',
                               maxLines: 1,
                               textAlign: TextAlign.end,
                               overflow: TextOverflow.ellipsis,
@@ -133,14 +219,14 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
                           children: [
                             for (
                               var index = 0;
-                              index < _plan.exercises.length;
+                              index < plan.exercises.length;
                               index++
                             ) ...[
                               ExercisePreviewTile(
-                                exercise: _plan.exercises[index],
+                                exercise: plan.exercises[index],
                                 index: index + 1,
                               ),
-                              if (index < _plan.exercises.length - 1)
+                              if (index < plan.exercises.length - 1)
                                 const Divider(height: 1),
                             ],
                           ],

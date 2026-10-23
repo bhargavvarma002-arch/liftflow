@@ -1,0 +1,257 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'app_database.g.dart';
+
+class ExerciseCatalogEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get canonicalName => text()();
+  TextColumn get primaryMuscleGroup => text()();
+  TextColumn get equipment => text()();
+  BoolColumn get usesExternalLoad =>
+      boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ExerciseDefinitions extends Table {
+  TextColumn get id => text()();
+  TextColumn get catalogEntryId => text().references(
+    ExerciseCatalogEntries,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  IntColumn get definitionVersion => integer()();
+  TextColumn get displayName => text()();
+  TextColumn get instructions => text().nullable()();
+  TextColumn get availableIncrementsJson => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {catalogEntryId, definitionVersion},
+  ];
+}
+
+class WorkoutPlans extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorkoutPlanVersions extends Table {
+  TextColumn get id => text()();
+  TextColumn get planId =>
+      text().references(WorkoutPlans, #id, onDelete: KeyAction.cascade)();
+  IntColumn get versionNumber => integer()();
+  TextColumn get name => text()();
+  TextColumn get focus => text()();
+  DateTimeColumn get scheduledDate => dateTime()();
+  IntColumn get estimatedDurationSeconds => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {planId, versionNumber},
+  ];
+}
+
+class WorkoutPlanExercises extends Table {
+  TextColumn get id => text()();
+  TextColumn get planVersionId => text().references(
+    WorkoutPlanVersions,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  TextColumn get exerciseDefinitionId => text().references(
+    ExerciseDefinitions,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  TextColumn get exerciseCatalogId => text().references(
+    ExerciseCatalogEntries,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  IntColumn get position => integer()();
+  TextColumn get nameSnapshot => text()();
+  IntColumn get targetWorkingSets => integer()();
+  IntColumn get targetReps => integer()();
+  RealColumn get targetWeightKg => real()();
+  IntColumn get restSeconds => integer()();
+  RealColumn get progressionIncrementKg => real()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {planVersionId, position},
+  ];
+}
+
+class WorkoutSessions extends Table {
+  TextColumn get id => text()();
+  TextColumn get planVersionId => text().nullable().references(
+    WorkoutPlanVersions,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  TextColumn get status => text()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  IntColumn get timezoneOffsetMinutes => integer()();
+  IntColumn get activeExerciseIndex =>
+      integer().withDefault(const Constant(0))();
+  IntColumn get activeSetIndex => integer().withDefault(const Constant(0))();
+  RealColumn get currentWeightKg => real()();
+  IntColumn get currentReps => integer()();
+  DateTimeColumn get restEndsAt => dateTime().nullable()();
+  DateTimeColumn get clientUpdatedAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class SessionExercises extends Table {
+  TextColumn get id => text()();
+  TextColumn get sessionId =>
+      text().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get planExerciseId => text().nullable().references(
+    WorkoutPlanExercises,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  TextColumn get exerciseCatalogId => text().references(
+    ExerciseCatalogEntries,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  IntColumn get position => integer()();
+  TextColumn get nameSnapshot => text()();
+  IntColumn get targetWorkingSets => integer()();
+  IntColumn get targetReps => integer()();
+  RealColumn get targetWeightKg => real()();
+  IntColumn get restSeconds => integer()();
+  RealColumn get progressionIncrementKg => real()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {sessionId, position},
+  ];
+}
+
+class WorkoutSetLogs extends Table {
+  TextColumn get id => text()();
+  TextColumn get sessionId =>
+      text().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get sessionExerciseId =>
+      text().references(SessionExercises, #id, onDelete: KeyAction.cascade)();
+  TextColumn get exerciseCatalogId => text().references(
+    ExerciseCatalogEntries,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  IntColumn get setNumber => integer()();
+  TextColumn get setType => text()();
+  RealColumn get targetWeightKg => real()();
+  IntColumn get targetReps => integer()();
+  RealColumn get actualWeightKg => real()();
+  IntColumn get actualReps => integer()();
+  RealColumn get rpe => real().nullable()();
+  DateTimeColumn get completedAt => dateTime()();
+  DateTimeColumn get clientUpdatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {sessionExerciseId, setType, setNumber},
+  ];
+}
+
+class SyncOutboxEntries extends Table {
+  TextColumn get operationId => text()();
+  TextColumn get entityType => text()();
+  TextColumn get entityId => text()();
+  IntColumn get entityRevision => integer()();
+  TextColumn get operationKind => text()();
+  TextColumn get payloadJson => text()();
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  IntColumn get retryCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get nextAttemptAt => dateTime().nullable()();
+  DateTimeColumn get lastAttemptAt => dateTime().nullable()();
+  TextColumn get lastError => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {operationId};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {entityType, entityId, entityRevision, operationKind},
+  ];
+}
+
+@DriftDatabase(
+  tables: [
+    ExerciseCatalogEntries,
+    ExerciseDefinitions,
+    WorkoutPlans,
+    WorkoutPlanVersions,
+    WorkoutPlanExercises,
+    WorkoutSessions,
+    SessionExercises,
+    WorkoutSetLogs,
+    SyncOutboxEntries,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(driftDatabase(name: 'liftflow'));
+
+  AppDatabase.forTesting(super.executor);
+
+  @override
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) => migrator.createAll(),
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(syncOutboxEntries);
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+}

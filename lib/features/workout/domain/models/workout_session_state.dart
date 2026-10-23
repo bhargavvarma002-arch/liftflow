@@ -6,6 +6,7 @@ enum WorkoutSessionStatus { active, completed }
 
 class WorkoutSessionState {
   const WorkoutSessionState({
+    required this.sessionId,
     required this.plan,
     required this.startedAt,
     required this.activeExerciseIndex,
@@ -18,9 +19,14 @@ class WorkoutSessionState {
     this.completedDuration,
   });
 
-  factory WorkoutSessionState.initial(WorkoutPlan plan, DateTime startedAt) {
+  factory WorkoutSessionState.initial({
+    required String sessionId,
+    required WorkoutPlan plan,
+    required DateTime startedAt,
+  }) {
     final firstExercise = plan.exercises.first;
     return WorkoutSessionState(
+      sessionId: sessionId,
       plan: plan,
       startedAt: startedAt,
       activeExerciseIndex: 0,
@@ -32,6 +38,7 @@ class WorkoutSessionState {
     );
   }
 
+  final String sessionId;
   final WorkoutPlan plan;
   final DateTime startedAt;
   final int activeExerciseIndex;

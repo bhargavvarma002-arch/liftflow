@@ -110,6 +110,7 @@ abstract final class AppTheme {
         centerTitle: true,
         titleTextStyle: TextStyle(
           color: AppColors.textPrimary,
+          fontFamily: 'Roboto',
           fontSize: 17,
           fontWeight: FontWeight.w700,
         ),
