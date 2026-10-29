@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Complete Set'));
     await tester.pump();
-    expect(find.text('Rest 01:30'), findsOneWidget);
+    expect(find.text('Rest 1:30'), findsOneWidget);
     expect(sessionRepository.activeState!.completedSets, hasLength(1));
     await expectLater(
       find.byType(LiftFlowApp),

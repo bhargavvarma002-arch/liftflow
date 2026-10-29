@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  postgres-authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Exercise migration and authorization in disposable PostgreSQL
+        run: |
+          docker run --name liftflow-sql-test -e POSTGRES_HOST_AUTH_METHOD=trust -d postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+          for attempt in $(seq 1 30); do
+            if docker exec liftflow-sql-test pg_isready -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/bootstrap.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610290001_phase3_auth_onboarding.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/onboarding_security.sql
+      - name: Remove only the test container
+        if: always()
+        run: docker rm -f liftflow-sql-test || true
   linux:
     runs-on: ubuntu-latest
     steps:
