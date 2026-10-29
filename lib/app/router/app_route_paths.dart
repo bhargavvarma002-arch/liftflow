@@ -1,4 +1,5 @@
 abstract final class AppRoutePaths {
+  static const session = '/session';
   static const welcome = '/welcome';
   static const accountAccess = '/account-access';
   static const onboarding = '/onboarding';

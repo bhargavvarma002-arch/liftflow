@@ -221,6 +221,21 @@ class SyncOutboxEntries extends Table {
   ];
 }
 
+class LocalOnboardingDrafts extends Table {
+  TextColumn get userId => text()();
+  TextColumn get payloadJson => text()();
+  IntColumn get step => integer().withDefault(const Constant(0))();
+  IntColumn get localRevision => integer().withDefault(const Constant(0))();
+  IntColumn get syncedLocalRevision =>
+      integer().withDefault(const Constant(0))();
+  IntColumn get remoteRevision => integer().withDefault(const Constant(0))();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId};
+}
+
 @DriftDatabase(
   tables: [
     ExerciseCatalogEntries,
@@ -232,6 +247,7 @@ class SyncOutboxEntries extends Table {
     SessionExercises,
     WorkoutSetLogs,
     SyncOutboxEntries,
+    LocalOnboardingDrafts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -240,7 +256,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -248,6 +264,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
         await migrator.createTable(syncOutboxEntries);
+      }
+      if (from < 3) {
+        await migrator.createTable(localOnboardingDrafts);
       }
     },
     beforeOpen: (details) async {

@@ -42,7 +42,9 @@ void main() {
     );
   });
 
-  testWidgets('routes to an honest account-access boundary', (tester) async {
+  testWidgets('opens real account form with an honest missing-setup state', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ProviderScope(child: LiftFlowApp()));
     await tester.pumpAndSettle();
 
@@ -50,6 +52,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('YOUR STRONGER STARTS HERE'), findsOneWidget);
-    expect(find.textContaining('not simulated'), findsOneWidget);
+    expect(find.textContaining('Account setup needed'), findsOneWidget);
   });
 }

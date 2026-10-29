@@ -6116,6 +6116,541 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   }
 }
 
+class $LocalOnboardingDraftsTable extends LocalOnboardingDrafts
+    with TableInfo<$LocalOnboardingDraftsTable, LocalOnboardingDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalOnboardingDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadJsonMeta = const VerificationMeta(
+    'payloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+    'payload_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stepMeta = const VerificationMeta('step');
+  @override
+  late final GeneratedColumn<int> step = GeneratedColumn<int>(
+    'step',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _localRevisionMeta = const VerificationMeta(
+    'localRevision',
+  );
+  @override
+  late final GeneratedColumn<int> localRevision = GeneratedColumn<int>(
+    'local_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _syncedLocalRevisionMeta =
+      const VerificationMeta('syncedLocalRevision');
+  @override
+  late final GeneratedColumn<int> syncedLocalRevision = GeneratedColumn<int>(
+    'synced_local_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _remoteRevisionMeta = const VerificationMeta(
+    'remoteRevision',
+  );
+  @override
+  late final GeneratedColumn<int> remoteRevision = GeneratedColumn<int>(
+    'remote_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    payloadJson,
+    step,
+    localRevision,
+    syncedLocalRevision,
+    remoteRevision,
+    completedAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_onboarding_drafts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalOnboardingDraft> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+        _payloadJsonMeta,
+        payloadJson.isAcceptableOrUnknown(
+          data['payload_json']!,
+          _payloadJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('step')) {
+      context.handle(
+        _stepMeta,
+        step.isAcceptableOrUnknown(data['step']!, _stepMeta),
+      );
+    }
+    if (data.containsKey('local_revision')) {
+      context.handle(
+        _localRevisionMeta,
+        localRevision.isAcceptableOrUnknown(
+          data['local_revision']!,
+          _localRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('synced_local_revision')) {
+      context.handle(
+        _syncedLocalRevisionMeta,
+        syncedLocalRevision.isAcceptableOrUnknown(
+          data['synced_local_revision']!,
+          _syncedLocalRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_revision')) {
+      context.handle(
+        _remoteRevisionMeta,
+        remoteRevision.isAcceptableOrUnknown(
+          data['remote_revision']!,
+          _remoteRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  LocalOnboardingDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalOnboardingDraft(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      payloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload_json'],
+      )!,
+      step: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}step'],
+      )!,
+      localRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_revision'],
+      )!,
+      syncedLocalRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}synced_local_revision'],
+      )!,
+      remoteRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_revision'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalOnboardingDraftsTable createAlias(String alias) {
+    return $LocalOnboardingDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalOnboardingDraft extends DataClass
+    implements Insertable<LocalOnboardingDraft> {
+  final String userId;
+  final String payloadJson;
+  final int step;
+  final int localRevision;
+  final int syncedLocalRevision;
+  final int remoteRevision;
+  final DateTime? completedAt;
+  final DateTime updatedAt;
+  const LocalOnboardingDraft({
+    required this.userId,
+    required this.payloadJson,
+    required this.step,
+    required this.localRevision,
+    required this.syncedLocalRevision,
+    required this.remoteRevision,
+    this.completedAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['step'] = Variable<int>(step);
+    map['local_revision'] = Variable<int>(localRevision);
+    map['synced_local_revision'] = Variable<int>(syncedLocalRevision);
+    map['remote_revision'] = Variable<int>(remoteRevision);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalOnboardingDraftsCompanion toCompanion(bool nullToAbsent) {
+    return LocalOnboardingDraftsCompanion(
+      userId: Value(userId),
+      payloadJson: Value(payloadJson),
+      step: Value(step),
+      localRevision: Value(localRevision),
+      syncedLocalRevision: Value(syncedLocalRevision),
+      remoteRevision: Value(remoteRevision),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalOnboardingDraft.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalOnboardingDraft(
+      userId: serializer.fromJson<String>(json['userId']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      step: serializer.fromJson<int>(json['step']),
+      localRevision: serializer.fromJson<int>(json['localRevision']),
+      syncedLocalRevision: serializer.fromJson<int>(
+        json['syncedLocalRevision'],
+      ),
+      remoteRevision: serializer.fromJson<int>(json['remoteRevision']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'step': serializer.toJson<int>(step),
+      'localRevision': serializer.toJson<int>(localRevision),
+      'syncedLocalRevision': serializer.toJson<int>(syncedLocalRevision),
+      'remoteRevision': serializer.toJson<int>(remoteRevision),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalOnboardingDraft copyWith({
+    String? userId,
+    String? payloadJson,
+    int? step,
+    int? localRevision,
+    int? syncedLocalRevision,
+    int? remoteRevision,
+    Value<DateTime?> completedAt = const Value.absent(),
+    DateTime? updatedAt,
+  }) => LocalOnboardingDraft(
+    userId: userId ?? this.userId,
+    payloadJson: payloadJson ?? this.payloadJson,
+    step: step ?? this.step,
+    localRevision: localRevision ?? this.localRevision,
+    syncedLocalRevision: syncedLocalRevision ?? this.syncedLocalRevision,
+    remoteRevision: remoteRevision ?? this.remoteRevision,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalOnboardingDraft copyWithCompanion(LocalOnboardingDraftsCompanion data) {
+    return LocalOnboardingDraft(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      payloadJson: data.payloadJson.present
+          ? data.payloadJson.value
+          : this.payloadJson,
+      step: data.step.present ? data.step.value : this.step,
+      localRevision: data.localRevision.present
+          ? data.localRevision.value
+          : this.localRevision,
+      syncedLocalRevision: data.syncedLocalRevision.present
+          ? data.syncedLocalRevision.value
+          : this.syncedLocalRevision,
+      remoteRevision: data.remoteRevision.present
+          ? data.remoteRevision.value
+          : this.remoteRevision,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalOnboardingDraft(')
+          ..write('userId: $userId, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('step: $step, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('syncedLocalRevision: $syncedLocalRevision, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    userId,
+    payloadJson,
+    step,
+    localRevision,
+    syncedLocalRevision,
+    remoteRevision,
+    completedAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalOnboardingDraft &&
+          other.userId == this.userId &&
+          other.payloadJson == this.payloadJson &&
+          other.step == this.step &&
+          other.localRevision == this.localRevision &&
+          other.syncedLocalRevision == this.syncedLocalRevision &&
+          other.remoteRevision == this.remoteRevision &&
+          other.completedAt == this.completedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalOnboardingDraftsCompanion
+    extends UpdateCompanion<LocalOnboardingDraft> {
+  final Value<String> userId;
+  final Value<String> payloadJson;
+  final Value<int> step;
+  final Value<int> localRevision;
+  final Value<int> syncedLocalRevision;
+  final Value<int> remoteRevision;
+  final Value<DateTime?> completedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LocalOnboardingDraftsCompanion({
+    this.userId = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.step = const Value.absent(),
+    this.localRevision = const Value.absent(),
+    this.syncedLocalRevision = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalOnboardingDraftsCompanion.insert({
+    required String userId,
+    required String payloadJson,
+    this.step = const Value.absent(),
+    this.localRevision = const Value.absent(),
+    this.syncedLocalRevision = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       payloadJson = Value(payloadJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalOnboardingDraft> custom({
+    Expression<String>? userId,
+    Expression<String>? payloadJson,
+    Expression<int>? step,
+    Expression<int>? localRevision,
+    Expression<int>? syncedLocalRevision,
+    Expression<int>? remoteRevision,
+    Expression<DateTime>? completedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (step != null) 'step': step,
+      if (localRevision != null) 'local_revision': localRevision,
+      if (syncedLocalRevision != null)
+        'synced_local_revision': syncedLocalRevision,
+      if (remoteRevision != null) 'remote_revision': remoteRevision,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalOnboardingDraftsCompanion copyWith({
+    Value<String>? userId,
+    Value<String>? payloadJson,
+    Value<int>? step,
+    Value<int>? localRevision,
+    Value<int>? syncedLocalRevision,
+    Value<int>? remoteRevision,
+    Value<DateTime?>? completedAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalOnboardingDraftsCompanion(
+      userId: userId ?? this.userId,
+      payloadJson: payloadJson ?? this.payloadJson,
+      step: step ?? this.step,
+      localRevision: localRevision ?? this.localRevision,
+      syncedLocalRevision: syncedLocalRevision ?? this.syncedLocalRevision,
+      remoteRevision: remoteRevision ?? this.remoteRevision,
+      completedAt: completedAt ?? this.completedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (step.present) {
+      map['step'] = Variable<int>(step.value);
+    }
+    if (localRevision.present) {
+      map['local_revision'] = Variable<int>(localRevision.value);
+    }
+    if (syncedLocalRevision.present) {
+      map['synced_local_revision'] = Variable<int>(syncedLocalRevision.value);
+    }
+    if (remoteRevision.present) {
+      map['remote_revision'] = Variable<int>(remoteRevision.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalOnboardingDraftsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('step: $step, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('syncedLocalRevision: $syncedLocalRevision, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6137,6 +6672,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $WorkoutSetLogsTable workoutSetLogs = $WorkoutSetLogsTable(this);
   late final $SyncOutboxEntriesTable syncOutboxEntries =
       $SyncOutboxEntriesTable(this);
+  late final $LocalOnboardingDraftsTable localOnboardingDrafts =
+      $LocalOnboardingDraftsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6151,6 +6688,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sessionExercises,
     workoutSetLogs,
     syncOutboxEntries,
+    localOnboardingDrafts,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -11693,6 +12231,304 @@ typedef $$SyncOutboxEntriesTableProcessedTableManager =
       SyncOutboxEntry,
       PrefetchHooks Function()
     >;
+typedef $$LocalOnboardingDraftsTableCreateCompanionBuilder =
+    LocalOnboardingDraftsCompanion Function({
+      required String userId,
+      required String payloadJson,
+      Value<int> step,
+      Value<int> localRevision,
+      Value<int> syncedLocalRevision,
+      Value<int> remoteRevision,
+      Value<DateTime?> completedAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalOnboardingDraftsTableUpdateCompanionBuilder =
+    LocalOnboardingDraftsCompanion Function({
+      Value<String> userId,
+      Value<String> payloadJson,
+      Value<int> step,
+      Value<int> localRevision,
+      Value<int> syncedLocalRevision,
+      Value<int> remoteRevision,
+      Value<DateTime?> completedAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalOnboardingDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalOnboardingDraftsTable> {
+  $$LocalOnboardingDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get step => $composableBuilder(
+    column: $table.step,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncedLocalRevision => $composableBuilder(
+    column: $table.syncedLocalRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalOnboardingDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalOnboardingDraftsTable> {
+  $$LocalOnboardingDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get step => $composableBuilder(
+    column: $table.step,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncedLocalRevision => $composableBuilder(
+    column: $table.syncedLocalRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalOnboardingDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalOnboardingDraftsTable> {
+  $$LocalOnboardingDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get step =>
+      $composableBuilder(column: $table.step, builder: (column) => column);
+
+  GeneratedColumn<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncedLocalRevision => $composableBuilder(
+    column: $table.syncedLocalRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalOnboardingDraftsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalOnboardingDraftsTable,
+          LocalOnboardingDraft,
+          $$LocalOnboardingDraftsTableFilterComposer,
+          $$LocalOnboardingDraftsTableOrderingComposer,
+          $$LocalOnboardingDraftsTableAnnotationComposer,
+          $$LocalOnboardingDraftsTableCreateCompanionBuilder,
+          $$LocalOnboardingDraftsTableUpdateCompanionBuilder,
+          (
+            LocalOnboardingDraft,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalOnboardingDraftsTable,
+              LocalOnboardingDraft
+            >,
+          ),
+          LocalOnboardingDraft,
+          PrefetchHooks Function()
+        > {
+  $$LocalOnboardingDraftsTableTableManager(
+    _$AppDatabase db,
+    $LocalOnboardingDraftsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalOnboardingDraftsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LocalOnboardingDraftsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalOnboardingDraftsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<String> payloadJson = const Value.absent(),
+                Value<int> step = const Value.absent(),
+                Value<int> localRevision = const Value.absent(),
+                Value<int> syncedLocalRevision = const Value.absent(),
+                Value<int> remoteRevision = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalOnboardingDraftsCompanion(
+                userId: userId,
+                payloadJson: payloadJson,
+                step: step,
+                localRevision: localRevision,
+                syncedLocalRevision: syncedLocalRevision,
+                remoteRevision: remoteRevision,
+                completedAt: completedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required String payloadJson,
+                Value<int> step = const Value.absent(),
+                Value<int> localRevision = const Value.absent(),
+                Value<int> syncedLocalRevision = const Value.absent(),
+                Value<int> remoteRevision = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalOnboardingDraftsCompanion.insert(
+                userId: userId,
+                payloadJson: payloadJson,
+                step: step,
+                localRevision: localRevision,
+                syncedLocalRevision: syncedLocalRevision,
+                remoteRevision: remoteRevision,
+                completedAt: completedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $LocalOnboardingDraftsTable,
+                    LocalOnboardingDraft
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalOnboardingDraftsTable,
+                    LocalOnboardingDraft
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalOnboardingDraftsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalOnboardingDraftsTable,
+      LocalOnboardingDraft,
+      $$LocalOnboardingDraftsTableFilterComposer,
+      $$LocalOnboardingDraftsTableOrderingComposer,
+      $$LocalOnboardingDraftsTableAnnotationComposer,
+      $$LocalOnboardingDraftsTableCreateCompanionBuilder,
+      $$LocalOnboardingDraftsTableUpdateCompanionBuilder,
+      (
+        LocalOnboardingDraft,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalOnboardingDraftsTable,
+          LocalOnboardingDraft
+        >,
+      ),
+      LocalOnboardingDraft,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11718,4 +12554,6 @@ class $AppDatabaseManager {
       $$WorkoutSetLogsTableTableManager(_db, _db.workoutSetLogs);
   $$SyncOutboxEntriesTableTableManager get syncOutboxEntries =>
       $$SyncOutboxEntriesTableTableManager(_db, _db.syncOutboxEntries);
+  $$LocalOnboardingDraftsTableTableManager get localOnboardingDrafts =>
+      $$LocalOnboardingDraftsTableTableManager(_db, _db.localOnboardingDrafts);
 }
