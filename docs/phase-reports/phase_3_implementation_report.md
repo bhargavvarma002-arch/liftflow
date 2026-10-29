@@ -56,6 +56,7 @@ package/checksum verification remain enabled.
 | Base full tests | 30 passed, 3 golden-test failures |
 | Final formatting / analysis | Passed; no issues |
 | Final full `flutter test --no-pub --concurrency=1 --reporter expanded` | **114 passed, 3 failed**, runner exit 1 |
+| Windows CI complete suite | **117 passed**, including every golden with the fixed clock |
 | Golden regression comparison | The initial seven outputs matched Phase 2 byte-for-byte; after fixing its test clock, only the first-persisted timer reference was intentionally corrected from a reviewed Windows capture |
 | Real populated SQLite v2 → v3 upgrade | Passed, including unchanged workouts, sets, recovery and pending outbox values |
 | Auth/remote adapter tests | Actual Supabase SDK against test-only loopback HTTP; PKCE, requests, safe errors and captured-identity/revision checks passed |
