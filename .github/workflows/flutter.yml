@@ -51,7 +51,7 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = abaf9c523780a608bd46686fd5e53740a07077f8
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
-      - name: Complete suite including original Windows golden baselines
+      - name: Complete suite including Windows golden baselines
         run: flutter test --no-pub --concurrency=1
       - name: Preserve Windows golden differences for review
         if: failure()

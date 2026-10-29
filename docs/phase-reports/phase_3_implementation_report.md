@@ -55,25 +55,45 @@ package/checksum verification remain enabled.
 | Base `4b66146` analysis | No issues |
 | Base full tests | 30 passed, 3 golden-test failures |
 | Final formatting / analysis | Passed; no issues |
-| Final full `flutter test --no-pub --concurrency=1 --reporter expanded` | **111 passed, 3 failed**, runner exit 1 |
-| Golden regression comparison | All seven generated failure images are byte-for-byte identical to pre-change Phase 2 output |
+| Final full `flutter test --no-pub --concurrency=1 --reporter expanded` | **114 passed, 3 failed**, runner exit 1 |
+| Golden regression comparison | The initial seven outputs matched Phase 2 byte-for-byte; after fixing its test clock, only the first-persisted timer reference was intentionally corrected from a reviewed Windows capture |
 | Real populated SQLite v2 → v3 upgrade | Passed, including unchanged workouts, sets, recovery and pending outbox values |
 | Auth/remote adapter tests | Actual Supabase SDK against test-only loopback HTTP; PKCE, requests, safe errors and captured-identity/revision checks passed |
 | Onboarding repository/controller tests | Real SQLite plus explicit test auth/remote fixtures; offline/retry, account switching, stale acknowledgements and completion checks passed |
-| PostgreSQL authorization tests | Standalone suite passed on disposable PostgreSQL 17 with local-only auth-role stubs; ownership, invalid payloads, CAS, revision-bound completion and replay |
+| PostgreSQL authorization tests | Standalone suite passed locally and in CI on disposable PostgreSQL 17 with local-only auth-role stubs; ownership, invalid payloads, CAS, revision-bound completion and replay |
 | Hosted Supabase pgTAP | 32 assertions supplied, **not run against hosted Supabase** |
 | Android debug APK | Built successfully; not installed/run on an emulator/device |
 | Web release build | Passed |
 | Release browser smoke | Welcome opens real account form; unconfigured signup disabled; no browser errors |
 | Widget screenshot capture | Passed separately; fixture onboarding captures and real unconfigured account state |
-| iOS compile / device / Apple login | Not run in Linux; unsigned macOS CI build requested separately |
+| iOS compile / device / Apple login | Unsigned iOS compile passed in GitHub macOS CI. Signing, native-device checks and Apple login remain unverified |
 | Real email delivery, hosted RLS, real sign-in/profile sync | Not run; owner project/setup still required |
 
-The unchanged failing test cases are the two Welcome goldens and the Phase 2
-persistence golden scenario. The latter contains five image comparisons, so
-seven output PNGs differ across three failing test cases. Baselines were **not**
-updated or assertions disabled. CI runs the original full suite on Windows,
-where the baseline images were produced; Linux executes non-golden checks.
+The web smoke covers Welcome and unconfigured account access only. Phase 2's
+Drift initializer is native; authenticated browser storage additionally requires
+web/WASM options/assets and is not established by the successful web compile.
+This increment targets Android/iOS and native SQLite tests. `flutter run`
+requires a supported attached target; no emulator/device execution is claimed.
+
+The Linux failing cases are the two Welcome goldens and the Phase 2 persistence
+golden scenario: seven platform-sensitive images across three cases. No image
+assertions were disabled. Linux CI runs non-golden checks and Windows runs the
+complete suite on the platform that produced the reference images.
+
+Windows CI also exposed an inherited date-dependent fixture defect. The fake
+repository used 23 October while the controller used real time, so its rest bar
+expired as the calendar advanced. A shared injectable clock now defaults to
+`DateTime.now` in production and is fixed consistently in the golden fixture.
+The test additionally asserts one persisted set and `Rest 1:30`. The single
+`03_first_set_persisted.png` reference was corrected using the actual Windows
+CI capture, manually reviewed: its isolated difference contains only the timer
+text (`99:59` → `1:30`). All six other reference images remain untouched. The
+historical Phase 2 screenshot/report is retained. This is an explicit fixture
+correction, not regeneration to hide a product regression.
+
+Final review also added same-account token-refresh, latest-local fallback and
+nonblocking typing regressions. A token refresh no longer reloads/unmounts the
+wizard, and delayed local saves leave numeric input enabled.
 
 Current-instance logs and comparison images are retained outside the checkout
 under `/workspace/reports/phase-3/`. The APK is
@@ -179,6 +199,8 @@ lib/features/onboarding/domain/onboarding_draft.dart
 lib/features/onboarding/presentation/onboarding_page.dart
 lib/features/onboarding/presentation/onboarding_screen.dart
 lib/features/onboarding/presentation/profile_ready_screen.dart
+lib/features/workout/application/workout_providers.dart
+lib/features/workout/presentation/screens/today_workout_screen.dart
 lib/main.dart
 linux/flutter/generated_plugin_registrant.cc
 linux/flutter/generated_plugins.cmake
@@ -202,6 +224,8 @@ test/features/onboarding/data/supabase_onboarding_remote_test.dart
 test/features/onboarding/domain/onboarding_draft_test.dart
 test/features/onboarding/presentation/onboarding_screen_test.dart
 test/features/welcome/presentation/welcome_screen_test.dart
+test/goldens/baselines/phase_2/03_first_set_persisted.png
+test/goldens/workout_persistence_golden_test.dart
 tool/capture_phase3_test.dart
 tool/cloud_setup.sh
 windows/flutter/generated_plugin_registrant.cc

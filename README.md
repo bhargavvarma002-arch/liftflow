@@ -105,9 +105,20 @@ Review screenshots can be reproduced with
 `flutter test tool/capture_phase3_test.dart`. Onboarding captures explicitly use
 widget fixtures; they do not demonstrate live Supabase accounts or emulators.
 
+The web build is currently used for Welcome/account UI smoke checks. The
+inherited Drift setup targets native SQLite; authenticated browser onboarding
+would additionally need Drift's web/WASM storage configuration. Native
+authentication acceptance should use a supported Android/iOS target or the
+authorized native test workflow. `flutter run` needs an attached supported
+target; a web UI smoke check is not a native-device test.
+
 GitHub checks run Linux non-golden tests and the complete suite on Windows,
 where the original visual baselines were generated. The cloud Linux baseline
 has three golden-test failures; do not regenerate images to conceal them.
+The first-persisted reference received one reviewed correction: the golden
+fixture now shares a fixed clock between repository and controller and shows
+the actual 90-second rest, rather than the old artificial `99:59`. The Windows
+CI capture changed only that counter; other reference images are preserved.
 
 ## Verify offline recovery
 
