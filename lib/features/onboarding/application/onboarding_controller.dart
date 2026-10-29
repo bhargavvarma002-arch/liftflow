@@ -56,20 +56,24 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
 
   @override
   Future<OnboardingState> build() async {
-    final user = ref.watch(authUserProvider).asData?.value;
+    // Token refresh/recovery events matter to access routing, but the wizard
+    // should only reload when the account identity actually changes.
+    final userId = ref.watch(
+      authUserProvider.select((value) => value.asData?.value?.id),
+    );
     final generation = ++_generation;
-    _userId = user?.id;
+    _userId = userId;
     _syncWork = null;
-    if (user == null) {
+    if (userId == null) {
       return OnboardingState(
         record: OnboardingRecord(draft: OnboardingDraft()),
       );
     }
     final repository = ref.watch(onboardingRepositoryProvider);
-    final local = await repository.readLocal(user.id);
+    await repository.readLocal(userId);
     try {
-      final record = await repository.refresh(user.id);
-      if (_current(generation, user.id) && record.pending) {
+      final record = await repository.refresh(userId);
+      if (_current(generation, userId) && record.pending) {
         // A later input/retry can send pending changes. Loading never silently
         // overwrites local answers with a newer draft from another device.
         return OnboardingState(
@@ -79,8 +83,21 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
       }
       return OnboardingState(record: record);
     } catch (error) {
+      if (!_current(generation, userId)) {
+        return OnboardingState(
+          record: OnboardingRecord(draft: OnboardingDraft()),
+        );
+      }
+      // A queued device save can finish while the cloud request is in flight.
+      // Never restore the earlier pre-request snapshot over those answers.
+      final latest = await repository.readLocal(userId);
+      if (!_current(generation, userId)) {
+        return OnboardingState(
+          record: OnboardingRecord(draft: OnboardingDraft()),
+        );
+      }
       return OnboardingState(
-        record: local ?? OnboardingRecord(draft: OnboardingDraft()),
+        record: latest ?? OnboardingRecord(draft: OnboardingDraft()),
         conflict: error is DraftConflict,
         error: error is DraftConflict ? error.toString() : 'Cloud sync is unavailable. Your edits can still be saved on this device.',
       );
@@ -90,7 +107,7 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
   Future<void> save(OnboardingDraft draft, {bool synchronize = true}) async {
     final id = _userId;
     final current = state.asData?.value;
-    if (id == null || current == null) return;
+    if (id == null || current == null || !_current(_generation, id)) return;
     final generation = _generation;
     final edit = ++_edit;
     state = AsyncData(
@@ -101,7 +118,9 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
           syncedLocalRevision: current.record.syncedLocalRevision,
           remoteRevision: current.record.remoteRevision,
         ),
-        saving: true,
+        // Ordinary input saves must not disable a focused text field. The
+        // widget serializes its writes and guards navigation while they run.
+        saving: false,
         syncing: current.syncing,
         conflict: current.conflict,
         error: current.error,
@@ -147,7 +166,7 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
 
   Future<void> _runSync() async {
     final id = _userId;
-    if (id == null) return;
+    if (id == null || !_current(_generation, id)) return;
     final generation = _generation;
     while (_current(generation, id)) {
       await _saveQueue;

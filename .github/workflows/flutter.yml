@@ -36,6 +36,14 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Complete suite including original Windows golden baselines
         run: flutter test --no-pub --concurrency=1
+      - name: Preserve Windows golden differences for review
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-golden-differences
+          path: test/goldens/failures/
+          if-no-files-found: ignore
+          retention-days: 7
   ios-build:
     runs-on: macos-latest
     steps:

@@ -6,11 +6,16 @@ import 'package:liftflow/features/workout/domain/repositories/sync_outbox_reposi
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_session_repository.dart';
 
+final workoutClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 final driftWorkoutStoreProvider = Provider<DriftWorkoutStore>((ref) {
   final config = ref.watch(appConfigProvider);
   return DriftWorkoutStore(
     database: ref.watch(appDatabaseProvider),
     seedDevelopmentFixture: config.enableFoundationPreview,
+    clock: ref.watch(workoutClockProvider),
   );
 });
 

@@ -80,6 +80,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) => TodayWorkoutScreen(
                 repository: ref.watch(workoutRepositoryProvider),
                 sessionRepository: ref.watch(workoutSessionRepositoryProvider),
+                clock: ref.watch(workoutClockProvider),
               ),
             ),
           ),

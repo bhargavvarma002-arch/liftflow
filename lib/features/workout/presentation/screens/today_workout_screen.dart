@@ -19,10 +19,12 @@ class TodayWorkoutScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.sessionRepository,
+    this.clock,
   });
 
   final WorkoutRepository repository;
   final WorkoutSessionRepository sessionRepository;
+  final NowProvider? clock;
 
   @override
   State<TodayWorkoutScreen> createState() => _TodayWorkoutScreenState();
@@ -57,6 +59,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
           : WorkoutSessionController(
               initialState: recovered,
               repository: widget.sessionRepository,
+              now: widget.clock,
             );
       setState(() {
         _plan = recovered?.plan ?? plan;
@@ -85,6 +88,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
         controller = WorkoutSessionController(
           initialState: session,
           repository: widget.sessionRepository,
+          now: widget.clock,
         );
         _sessionController = controller;
       } catch (error) {

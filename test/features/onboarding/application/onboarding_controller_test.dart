@@ -32,6 +32,120 @@ OnboardingDraft _validDraft({String goal = 'strength'}) => OnboardingDraft(
 
 void main() {
   test(
+    'same-account token refresh keeps the active draft without reloading it',
+    () async {
+      final fixture = await _Fixture.create();
+      await fixture.load();
+      final draft = _validDraft().copyWith(
+        step: 4,
+        constraints: 'Retain current draft',
+      );
+      await fixture.controller.save(draft, synchronize: false);
+      final loadCount = fixture.remote.loadCalls;
+      final emissions = <AsyncValue<OnboardingState>>[];
+      final observer = fixture.container.listen(
+        onboardingControllerProvider,
+        (_, next) => emissions.add(next),
+      );
+      addTearDown(observer.close);
+      final refreshed = AuthUser(id: _accountA.id, email: _accountA.email);
+
+      fixture.auth.emit(refreshed);
+      await _drain(fixture.container);
+
+      expect(
+        identical(
+          fixture.container.read(authUserProvider).requireValue,
+          refreshed,
+        ),
+        isTrue,
+      );
+      expect(fixture.remote.loadCalls, loadCount);
+      expect(emissions.any((event) => event.isLoading), isFalse);
+      expect(
+        fixture.container
+            .read(onboardingControllerProvider)
+            .requireValue
+            .record
+            .draft,
+        draft,
+      );
+    },
+  );
+
+  test('failed refresh falls back to the latest SQLite answers, not the earlier snapshot', () async {
+    final fixture = await _Fixture.create();
+    await fixture.load();
+    final older = _validDraft().copyWith(heightCm: 175, step: 3);
+    final newer = older.copyWith(heightCm: 180);
+    await fixture.repository.saveLocal(_accountA.id, older);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    fixture.remote.beforeLoad = (_) async {
+      entered.complete();
+      await release.future;
+      throw StateError('Connection failed after a queued local save completed');
+    };
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+
+    fixture.container.invalidate(onboardingControllerProvider);
+    final refreshed = fixture.container.read(
+      onboardingControllerProvider.future,
+    );
+    await entered.future.timeout(const Duration(seconds: 5));
+    // This is the real SQLite commit of an earlier queued edit while the
+    // controller's cloud request is in flight.
+    await fixture.repository.saveLocal(_accountA.id, newer);
+    release.complete();
+    final result = await refreshed.timeout(const Duration(seconds: 5));
+
+    expect(result.error, isNotNull);
+    expect(result.record.draft, newer);
+    expect(result.record.localRevision, 2);
+    expect((await fixture.repository.readLocal(_accountA.id))!.draft, newer);
+  });
+
+  test(
+    'ordinary queued local edits do not disable typing while they persist',
+    () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final fixture = await _Fixture.create(
+        repositoryFactory: (database, remote) =>
+            _DelayedSaveRepository(database, remote, () async {
+              entered.complete();
+              await release.future;
+            }),
+      );
+      await fixture.load();
+      final draft = OnboardingDraft(goal: 'strength');
+      final operation = fixture.controller.save(draft);
+      await entered.future.timeout(const Duration(seconds: 5));
+      try {
+        final state = fixture.container
+            .read(onboardingControllerProvider)
+            .requireValue;
+        expect(state.record.draft, draft);
+        expect(
+          state.saving,
+          isFalse,
+          reason: 'saving is reserved for finalization/conflict actions; ordinary typing is queued by the widget',
+        );
+      } finally {
+        release.complete();
+        await operation;
+        await _waitForState(
+          fixture.container,
+          (state) => !state.record.pending && !state.syncing,
+        );
+      }
+      expect((await fixture.repository.readLocal(_accountA.id))!.draft, draft);
+    },
+  );
+
+  test(
     'restored identity loads server-completed profile without premium access',
     () async {
       final remote = _TestRemote()
@@ -362,7 +476,11 @@ class _Fixture {
   OnboardingRepository get repository =>
       container.read(onboardingRepositoryProvider);
 
-  static Future<_Fixture> create({_TestRemote? remote}) async {
+  static Future<_Fixture> create({
+    _TestRemote? remote,
+    OnboardingRepository Function(AppDatabase, OnboardingRemote)?
+    repositoryFactory,
+  }) async {
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     final auth = _TestAuthRepository(_accountA);
     final connection = remote ?? _TestRemote();
@@ -371,6 +489,10 @@ class _Fixture {
         appDatabaseProvider.overrideWithValue(database),
         authRepositoryProvider.overrideWithValue(auth),
         onboardingRemoteProvider.overrideWithValue(connection),
+        if (repositoryFactory != null)
+          onboardingRepositoryProvider.overrideWithValue(
+            repositoryFactory(database, connection),
+          ),
         appConfigProvider.overrideWithValue(
           const AppConfig(
             environment: AppEnvironment.development,
@@ -493,6 +615,7 @@ class _TestAuthRepository implements AuthRepository {
 }
 
 class _TestRemote implements OnboardingRemote {
+  int loadCalls = 0;
   final records = <String, RemoteOnboardingRecord>{};
   final finalizeCalls = <String>[];
   Future<void> Function(String)? beforeLoad;
@@ -511,6 +634,7 @@ class _TestRemote implements OnboardingRemote {
 
   @override
   Future<RemoteOnboardingRecord> load(String userId) async {
+    loadCalls++;
     _requireConnection();
     await beforeLoad?.call(userId);
     return records[userId] ?? const RemoteOnboardingRecord();
@@ -552,5 +676,19 @@ class _TestRemote implements OnboardingRemote {
       completedAt: withholdCompletion ? null : DateTime.utc(2026, 10, 28),
     );
     return revision;
+  }
+}
+
+class _DelayedSaveRepository extends OnboardingRepository {
+  _DelayedSaveRepository(super.database, super.remote, this.beforeSave);
+  final Future<void> Function() beforeSave;
+
+  @override
+  Future<OnboardingRecord> saveLocal(
+    String userId,
+    OnboardingDraft draft,
+  ) async {
+    await beforeSave();
+    return super.saveLocal(userId, draft);
   }
 }
