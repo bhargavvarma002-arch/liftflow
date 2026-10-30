@@ -87,6 +87,10 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
                 DropdownMenuItem(value: 'cable', child: Text('Cable')),
                 DropdownMenuItem(value: 'machine', child: Text('Machine')),
                 DropdownMenuItem(
+                  value: 'pullup_bar',
+                  child: Text('Pull-up bar'),
+                ),
+                DropdownMenuItem(
                   value: 'kettlebell',
                   child: Text('Kettlebell'),
                 ),
