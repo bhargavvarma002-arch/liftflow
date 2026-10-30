@@ -235,7 +235,10 @@ class DriftWorkoutStore
     final now = _clock();
     final sessionId = _idGenerator.next();
     await _database.transaction(() async {
-      await _savePlanRows(plan);
+      final insertedPlan = await _savePlanRows(plan);
+      if (insertedPlan && documents != null) {
+        await _queuePlanSnapshot(plan.id);
+      }
       await _database
           .into(_database.workoutSessions)
           .insert(
@@ -838,9 +841,17 @@ class DriftWorkoutStore
   Future<void> savePlan(WorkoutPlan plan) => _database.transaction(() async {
     final inserted = await _savePlanRows(plan);
     if (inserted && documents != null) {
-      await documents!.put('plan', plan.id, planPayload(plan));
+      await _queuePlanSnapshot(plan.id);
     }
   });
+
+  Future<void> _queuePlanSnapshot(String id) async {
+    final version = await (_database.select(
+      _database.workoutPlanVersions,
+    )..where((row) => row.id.equals(id))).getSingle();
+    final persisted = await _loadPlanVersion(version);
+    await documents!.put('plan', id, planPayload(persisted));
+  }
 
   Future<bool> _savePlanRows(WorkoutPlan plan) async {
     if (plan.exercises.isEmpty ||

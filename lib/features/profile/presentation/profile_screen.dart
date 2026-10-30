@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/features/auth/application/auth_providers.dart';
 import 'package:liftflow/features/exercises/presentation/exercise_library_screen.dart';
+import 'package:liftflow/features/export/presentation/export_screen.dart';
 import 'package:liftflow/features/onboarding/application/onboarding_controller.dart';
 import 'package:liftflow/features/onboarding/presentation/onboarding_page.dart';
 import 'package:liftflow/features/workout/application/workout_providers.dart';
@@ -128,6 +129,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                 child: const Text('Exercise library'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () =>
+                    Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ExportScreen(),
+                      ),
+                    ),
+                child: const Text('Export data'),
               ),
               const SizedBox(height: 12),
               FilledButton.tonal(
