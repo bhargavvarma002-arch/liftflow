@@ -65,7 +65,7 @@ void main() {
       expect(resolveAppRedirect(access, AppRoutePaths.onboarding), isNull);
     });
 
-    test('requires generation when no saved plan exists', () {
+    test('allows free workout access when no saved plan exists', () {
       const access = AppAccessState(
         isAuthenticated: true,
         hasCompletedOnboarding: true,
@@ -73,13 +73,10 @@ void main() {
         entitlementStatus: EntitlementStatus.inactive,
       );
 
-      expect(
-        resolveAppRedirect(access, AppRoutePaths.today),
-        AppRoutePaths.generatingPlan,
-      );
+      expect(resolveAppRedirect(access, AppRoutePaths.today), null);
     });
 
-    test('keeps an unpaid generated plan behind the locked route', () {
+    test('manual plans remain available without premium', () {
       const access = AppAccessState(
         isAuthenticated: true,
         hasCompletedOnboarding: true,
@@ -87,11 +84,11 @@ void main() {
         entitlementStatus: EntitlementStatus.inactive,
       );
 
+      expect(resolveAppRedirect(access, AppRoutePaths.plan), null);
       expect(
-        resolveAppRedirect(access, AppRoutePaths.plan),
-        AppRoutePaths.lockedPlan,
+        resolveAppRedirect(access, AppRoutePaths.lockedPlan),
+        AppRoutePaths.today,
       );
-      expect(resolveAppRedirect(access, AppRoutePaths.lockedPlan), isNull);
     });
 
     test('allows entitled users into the application shell', () {

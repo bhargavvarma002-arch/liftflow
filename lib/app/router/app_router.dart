@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liftflow/app/router/app_route_guard.dart';
+import 'package:liftflow/app/config/app_config.dart';
 import 'package:liftflow/app/router/app_route_paths.dart';
 import 'package:liftflow/app/router/router_refresh_notifier.dart';
 import 'package:liftflow/app/shell/liftflow_shell.dart';
 import 'package:liftflow/app/state/app_access_controller.dart';
 import 'package:liftflow/features/foundation/presentation/foundation_destination_screen.dart';
+import 'package:liftflow/features/progress/presentation/progress_screen.dart';
+import 'package:liftflow/features/profile/presentation/profile_screen.dart';
 import 'package:liftflow/features/welcome/presentation/welcome_screen.dart';
 import 'package:liftflow/features/workout/application/workout_providers.dart';
 import 'package:liftflow/features/workout/presentation/screens/today_workout_screen.dart';
@@ -81,16 +84,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 repository: ref.watch(workoutRepositoryProvider),
                 sessionRepository: ref.watch(workoutSessionRepositoryProvider),
                 clock: ref.watch(workoutClockProvider),
+                allowQuickWorkout: !ref
+                    .watch(appConfigProvider)
+                    .enableFoundationPreview,
               ),
             ),
           ),
           GoRoute(
             path: AppRoutePaths.progress,
-            builder: (context, state) => const ProgressFoundationScreen(),
+            builder: (context, state) => const ProgressScreen(),
           ),
           GoRoute(
             path: AppRoutePaths.you,
-            builder: (context, state) => const ProfileFoundationScreen(),
+            builder: (context, state) => const ProfileScreen(),
           ),
         ],
       ),

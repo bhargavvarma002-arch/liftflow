@@ -31,7 +31,7 @@ class AppAccessController extends Notifier<AppAccessState> {
     if (onboarding.isLoading) return _initializing();
     return AppAccessState(
       isAuthenticated: true,
-      hasCompletedOnboarding: onboarding.requireValue.record.complete,
+      hasCompletedOnboarding: onboarding.requireValue.record.hasCompletedBefore,
       planStatus: PlanAccessStatus.none,
       entitlementStatus: EntitlementStatus.unknown,
     );

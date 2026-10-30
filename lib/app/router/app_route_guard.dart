@@ -24,19 +24,6 @@ String? resolveAppRedirect(AppAccessState access, String location) {
         : AppRoutePaths.onboarding;
   }
 
-  if (access.planStatus == PlanAccessStatus.none ||
-      access.planStatus == PlanAccessStatus.generating) {
-    return location == AppRoutePaths.generatingPlan
-        ? null
-        : AppRoutePaths.generatingPlan;
-  }
-
-  if (!access.canAccessPremiumApp) {
-    return location == AppRoutePaths.lockedPlan
-        ? null
-        : AppRoutePaths.lockedPlan;
-  }
-
   final isGatedSetupRoute =
       isPublicRoute ||
       location == AppRoutePaths.onboarding ||
