@@ -1,0 +1,686 @@
+# LiftFlow — Complete App: One-Phase Implementation PRD & Codex Execution Brief
+
+**Document type:** Product Requirements Document + implementation specification + Codex execution prompt  
+**Project:** LiftFlow (Flutter strength-training app)  
+**Objective:** Deliver the **entire production-ready application in ONE continuous implementation phase**, not a sequence of separate approval-gated phases.  
+**Target audience:** US/UK strength-training users, beginner to advanced  
+**Platforms:** Android and iOS from one Flutter codebase; run/build what the available cloud environment supports  
+**Design direction:** Dark graphite/near-black, energetic electric-lime primary, restrained purple highlights, modern typography, rounded cards, clear tap targets, minimal taps to log a set  
+**Source of truth:** Existing GitHub LiftFlow repository, its migrations/tests/docs, and connected Figma design. Do **not** rebuild the project from scratch.  
+**Initial authentication choice:** **Continue with Google** via Supabase Auth (Google OAuth/OIDC). Do **not** implement email/password sign-up or password-reset screens for the initial release. For App Store compliance, include an equivalent privacy-preserving login option (normally Sign in with Apple) on iOS as required by App Review Guideline 4.8; Google remains the primary option.
+
+**Figma reference:** https://www.figma.com/make/GHFMmR4PhljrxuZWatfiwI/Design-LiftFlow-Fitness-App?t=CjizSm3Ok1YwJqoO-1
+
+---
+
+## 0. INSTRUCTIONS TO CODEX — EXECUTE, DON'T JUST PLAN
+
+You are the principal Flutter engineer, product designer, backend engineer, security reviewer, and QA engineer responsible for delivering **LiftFlow as one cohesive, working app**.
+
+**Do not respond with only an audit, backlog, proposed phases, or a list of missing features. Implement the app.** You may internally sequence tasks, create multiple commits, and run iterative checks, but treat this document as **one authorized end-to-end implementation scope**. Do not stop after implementing a single screen or ask for a new PRD/approval for each module.
+
+1. Inspect the connected repository, existing PR/branch, actual Figma design, Phase 1/2 completion reports, local persistence architecture, navigation, and all current tests. Treat the current state as the baseline.
+2. **Preserve everything already working**, including Riverpod state management, `go_router`, Drift/SQLite, immutable plan snapshots, transactional set logging, duplicate prevention, undo, crash recovery, sync outbox, existing guards, reusable UI, and the currently passing test suite (historically 33 tests; run the real current suite rather than assuming the count).
+3. Implement every requirement below as **real functionality wired to real application state**. No permanently hard-coded sample users, static mock progress data, nonfunctional buttons, placeholder dashboard charts, or decorative forms claiming success.
+4. Match the original Figma wherever it provides a usable specification. Extend the same design system to missing states/screens rather than inventing a disconnected UI. If Figma cannot be accessed, use checked-in design assets and the current screenshot/UI as the fallback, documenting the limitation.
+5. Use **offline-first Flutter + Drift for workout operation and Supabase Auth with Google Sign-In as the primary login, plus Supabase for user cloud data and sync**. Do not add email/password auth UI for initial release. On iOS, implement an equivalent privacy-preserving login (normally Sign in with Apple) as required for apps using third-party sign-in. Implement paid digital subscriptions using store-compliant in-app purchases (RevenueCat is a practical option), with verification and entitlement checks. AI is a secure server-side enhancement with a reliable non-AI fallback.
+6. Keep all secrets out of the repo, Flutter bundles, public logs, screenshots, and PR descriptions. Supabase **publishable/anon** keys may be provided via safe client configuration with strict RLS. **Never** embed database passwords, `service_role`/secret keys, AI provider keys, or purchase platform private keys in a client app.
+7. Work within a **cloud-first workflow**. All changes go to the connected GitHub repository. Do not require the user to install Android Studio, Flutter SDK, Supabase CLI, or a database locally on their Windows laptop. Use cloud runners/CI or remote build services as possible. **Do not claim an iOS app is compiled/signed unless a macOS-capable runner and Apple signing setup actually exist.**
+8. Where access to external accounts is needed (Supabase project, Store Connect, Play Console, RevenueCat, push credentials, AI vendor), implement the complete integration and secure configuration instructions. Mark truly external blockers explicitly, and continue completing every unaffected area. Do not fake payments, synced data, or AI responses to hide missing credentials.
+9. Continue through implementation, migrations, tests, review, documentation, and release readiness in this same work stream. Deliver actual file changes and a runnable product, not just a roadmap.
+10. **Definition of complete:** Every applicable acceptance test in this PRD passes; remaining external prerequisites are documented truthfully as blockers, not presented as completed features.
+
+### Do not regress the approved foundation
+
+- The previous repo established a Riverpod / `go_router` app shell: Welcome, Today, Progress, You; auth/onboarding/entitlement routes and reusable components.
+- Drift/SQLite architecture previously handled offline logging, migrations, transactional writes, restart recovery, history, duplicate protection, undo, and a sync outbox.
+- Current screenshot shows **Welcome, Create Account, onboarding Measurements, Profile Review, Today's Workout, and Active Workout**, but some contain sample data and sign-up says Supabase setup is required. Replace the existing email/password Create Account screen with an appropriately designed **Continue with Google** experience (and **Continue with Apple** on iOS where required). These are **not evidence that production workflows are complete**.
+- Phase 3 may exist as a draft PR. Inspect it, reconcile conflicts, and integrate rather than implementing competing architecture.
+
+---
+
+## 1. Product vision and success criteria
+
+**Promise:** *Lift smarter. Log faster. Progress consistently.*
+
+LiftFlow helps people start a suitable strength-training routine, finish a workout without friction, see whether they are getting stronger, and share achievements. Users must be able to start logging with little effort and keep logging even without internet access.
+
+**Distinctive value propositions**
+
+- **Fastest possible set logging:** surface current exercise, previous set, recommended target, and a large one-tap completion action.
+- **Personalized but explainable training:** goals, experience, equipment, training frequency, time limits, and actual past performance influence the plan.
+- **Reliable progression:** clear weight/repetition suggestions derived from history, without overclaiming AI precision.
+- **Offline resilience:** workouts, logs, and history work without connectivity and sync when connectivity returns.
+- **Shareable momentum:** tasteful workout summaries and personal-record cards that look good on Stories and social feeds.
+
+**North-star outcome:** A new user can authenticate using Google (or the equivalent iOS login option), finish onboarding, get a plan, log a full multi-exercise workout offline, close/reopen the app safely, view meaningful progress, and restore their account data on a second device after sync.
+
+**Product metrics to instrument (with consent where required):** onboarding completion; plan generation; first workout start/finish; sets logged per session; session recovery rate; week-1 repeat workout rate; PR shares; trial start; conversion; sync error/recovery. Do not collect sensitive free-text notes for analytics by default.
+
+---
+
+## 2. Audience, roles, platforms, and scope
+
+**Personas**
+
+1. **Beginner:** wants a simple evidence-informed plan and help understanding sets, reps, and progression.
+2. **Intermediate lifter:** wants instant repeat set logging, flexible editing, planned overload, charts, and PRs.
+3. **Experienced lifter:** expects custom routines, substitutes, precise exercise history, RPE/RIR, granular set types, and trustworthy export.
+
+**Launch assumptions**
+
+- English UI first; target US and UK. Respect device locale for date/time and allow kg/lb, cm/ft-in, and 12/24h preference where relevant.
+- Support Android and iOS in the Flutter project, including accessibility and system permissions.
+- Free users can **log workouts, use the exercise library, and access their history**. Do not put essential data access or export behind a paywall.
+- **Premium:** personalized plan generation/refresh, advanced progression/analytics, and AI-assisted suggestions; actual prices/trial rules come from platform store products, not hardcoded values.
+- Support graceful operation if subscriptions or AI are not yet configured. Paid promises must never appear delivered if the underlying integration is unavailable.
+
+**One implementation scope includes:** onboarding, auth, profile, plans, library, workout engine, summary, history, progress, PRs/sharing, personalization, offline/cloud sync, premium, AI integration/fallback, settings/privacy, notifications, onboarding polish, QA, CI, and store preparation.
+
+**Not required for initial release:** social network/feed, meal tracking, medical diagnosis, live video coaching, smart-watch-native apps, wearable integrations, trainer marketplace, public profiles, and chat with live coaches. Keep architecture extensible but **do not let these distract from the complete mobile app**.
+
+---
+
+## 3. Navigation and complete screen map
+
+Use the established app shell and route guards. The default logged-in navigation is **Today / Progress / You**. Add internal routes and tabs only when necessary; avoid a crowded bottom bar.
+
+### 3.1 Authentication and onboarding
+
+| Screen | Minimum complete behavior |
+|---|---|
+| Splash / launch recovery | Restore auth, settings, active workout and pending local changes; safely route to relevant state. |
+| Welcome / value proposition | Get Started opens the Google Sign-In experience; concise benefits and links to Privacy Policy/Terms. |
+| Google Sign-In / first account creation | **Continue with Google** launches an authentic Google account picker/OAuth flow backed by Supabase Auth; first successful login creates the user's account. Include cancel/loading/error/retry states, never fake success. |
+| Returning Google Sign-In | Same **Continue with Google** button signs in an existing account; restore the user's saved Supabase session where valid. Do not ask for an app-specific password. |
+| Equivalent iOS login | **Continue with Apple** on iOS, or another qualifying privacy-preserving equivalent under Apple Guideline 4.8; account identity and routing work through Supabase Auth. Keep Google as the prominent option. |
+| Account help | Explain that account recovery is managed through Google/Apple; no email/password registration, app-password reset, or confirm-password fields in the initial app. |
+| Guest / local mode | **Not offered in the initial login UI.** Existing authenticated users can continue logging offline with local Drift data and synchronize when reconnected. |
+| Goal | Strength, hypertrophy/muscle gain, general fitness, fat-loss-supportive strength training; single primary goal with optional secondary. |
+| Experience | Beginner, intermediate, advanced; use to guide workload and instruction density. |
+| Age / relevant context | Age range or age, optional profile fields, clear input validation; no unnecessary sensitive attributes. |
+| Measurements | Height/weight with Metric/Imperial toggle, unit-safe validation and canonical storage. |
+| Equipment | Full gym, dumbbells, barbell/rack, bodyweight, custom available equipment. |
+| Schedule | 2–6 training days, preferred days, session length, start date; editable. |
+| Exercise preferences | Optional favorites/exclusions and constraints; injuries prompt a safety disclaimer, not medical prescription. |
+| Review Profile | Show real collected answers, edit any section, save with correct persistence. |
+| Plan Preview / creation | Show understandable initial split and sample exercise outline; premium entitlement explained honestly. |
+| Paywall / entitlement | Accurate feature matrix, current store pricing, restore purchases, legal links, no deceptive blurred/nonfunctional UI. |
+| Onboarding completion | Persist profile, navigate to Today, avoid repeat onboarding after restart; safely resume incomplete forms. |
+
+### 3.2 Core training
+
+| Screen | Minimum complete behavior |
+|---|---|
+| Today | Current date, weekly plan overview, upcoming session, ready-to-start routine, current streak/recent activity derived from real data, and appropriate empty states. |
+| Weekly Plan / My Plan | Day-by-day split, exercises, set/rep/rest targets, plan version, regenerate/edit/duplicate (entitlements respected). |
+| Workout Detail | Exercise order, target sets/reps, expected duration, substitutions, previous performances, start button. |
+| Active Workout | Multi-exercise flow, prominent current set, one-tap set completion, weights/reps editing, set types, notes, timer, add/reorder/replace/skip exercises. |
+| Exercise Picker / Library | Search, group by muscles/equipment/movement, filters, details, alternate exercises, add to workout/plan. |
+| Exercise Detail | Instructions, targeted muscles, equipment, tips, history/PRs, exercise-specific chart; licensed/owned visuals only. |
+| Rest Timer | Auto-start optional, configurable default and per-exercise rests, pause/resume, local notification or vibration subject to permission. |
+| Incomplete Workout Recovery | Recover at exact last committed set after app kill/crash; resume/discard with confirmation and no duplicate sets. |
+| Finish Workout | Confirm completion; persist duration, sets, exercises, notes, and plan linkage transactionally. |
+| Workout Summary | Actual sets, volume, duration, exercise breakdown, new PRs, optional notes, share/save action. |
+| Workout History | Real chronological list, filters/calendar, completed/abandoned states, session detail, edit/delete with confirmation. |
+| Quick Start / Free Workout | Start an empty workout and add exercises; allow free logging without premium plan generation. |
+
+### 3.3 Progress and motivation
+
+| Screen | Minimum complete behavior |
+|---|---|
+| Progress Home | Sessions/week, training volume, time, streak, exercises improved, and meaningful trend chart based on actual saved events. |
+| Exercise Progress | Select exercise, weight/reps/estimated 1RM/volume history, unit-aware chart and period selector. |
+| Personal Records | Real record list by exercise and record type, first-time and improved PR state, dates and workout links. |
+| PR Share | Editable templates (at least square and Story-friendly aspect ratios), preview, save image, native share sheet, optional user-approved branding. |
+| Workout Share | Share summary card with selected metrics and privacy defaults; no email/weight/body details unless explicitly selected. |
+| Body Metrics | Optional weight entries and trends; history editable and units correct; do not invent medical interpretations. |
+| Calendar / Consistency | Completed workouts, planned days, missed days distinguished, tap to inspect. |
+
+### 3.4 You / account and settings
+
+| Screen | Minimum complete behavior |
+|---|---|
+| You | Profile, goal and equipment summary, membership status, settings, history shortcut. |
+| Edit Profile | Edit all onboarding fields safely; material changes prompt plan review rather than silently rewriting past logs. |
+| App Settings | Units, reminders, default rest time, theme design baseline, haptics, notifications, privacy options. |
+| Subscription | Current verified entitlement, plan management link, restore purchases, purchase errors, help. |
+| Help / FAQ | Core usage, privacy/support contacts configurable, sign-in/payment/troubleshooting guidance. |
+| Export Data | User-initiated export (CSV/JSON with documented fields), including sessions and set history. |
+| Delete Account | Clear explanation, confirmation, server-side verified account/data deletion request or execution plus local cleanup; follow store/policy requirements. |
+| Logout | Secure logout; protect local data shared by multiple accounts on one device; offer sync warning if pending changes. |
+
+All screens need loading, empty, error, permission-denied, offline, and long-text states where applicable. Buttons and icons that imply actions must actually act or be clearly disabled with an explanation.
+
+---
+
+## 4. Key user journeys — must work end-to-end
+
+### Journey A — brand-new lifter
+
+1. Open Welcome → **Continue with Google** → choose Google account → complete Supabase authentication (on iOS an equivalent Apple login is also available).
+2. Enter goal, experience, body measurements, equipment, schedule, duration, preferences.
+3. Review and edit answers → save onboarding data in durable local state and synced user profile.
+4. Display a genuinely personalized plan preview and show entitlement transparently.
+5. If eligible, generate/save a plan; if free, still allow manual/free workout logging.
+6. On Today, display next real session; start, log at least three exercises, finish, and show summary.
+7. Reopen → data remains; Progress and History reflect the workout.
+
+### Journey B — repeat workout in a gym with no connection
+
+1. Start a planned or quick workout without network access.
+2. See previous values/targets; edit weight/reps rapidly; record warm-up and work sets.
+3. Skip/replace exercise, undo a set, exit or force-close, and resume exact session.
+4. Finish offline; local history, PRs, and charts update immediately.
+5. Reconnect; sync outbox drains idempotently, without losing or duplicating data.
+
+### Journey C — customize a plan
+
+1. Change schedule from four to three days and available equipment.
+2. Generate/edit the upcoming plan with visible difference and suitable exercise substitutions.
+3. Preserve past plan snapshots and already completed workout histories.
+4. Navigate to new Today schedule; old sessions stay correct.
+
+### Journey D — progress and sharing
+
+1. Finish an exercise with a legitimate new record.
+2. See PR detection and explanation on summary and Progress.
+3. Open PR card, select a format, toggle metrics, preview, save/share image successfully.
+4. Card does not reveal account email, exact age, or other sensitive fields by default.
+
+### Journey E — premium lifecycle
+
+1. Free user sees clear premium benefits and localized storefront pricing.
+2. Buy/restore via App Store / Google Play product, return to app, and receive a verified entitlement.
+3. Use premium plan generation/advanced insights and secure AI suggestions.
+4. Cancellation/expiration eventually removes premium access while keeping workouts and personal data intact.
+5. Failed/cancelled purchases never unlock premium or lose stored data.
+
+---
+
+## 5. Workout and exercise requirements
+
+### 5.1 Exercise catalog
+
+- Seed a **useful, curated catalog of ~120+ common resistance exercises** (not 120 duplicates or machine-generated nonsense), including barbell, dumbbell, cable, machine, kettlebell, and bodyweight where applicable.
+- Stable global exercise IDs, display names, aliases, primary/secondary muscles, equipment requirements, movement pattern, difficulty, unilateral/bilateral, exercise type (weighted/bodyweight/assisted/duration), tracking units, form instructions, and substitution candidates.
+- Search is tolerant of common synonyms/partial matches, fast and available offline.
+- Filter by equipment and target muscle; show exercises available with the user's equipment.
+- Allow user-created custom exercises stored locally and synced per user.
+- No unlicensed photos/videos. Text and simple self-owned graphics are fine. Clearly mark missing optional media without broken images.
+
+### 5.2 Loggable sets and session handling
+
+- For each exercise: planned and actual sets, target and actual reps/weight (or duration/distance for supported modalities), notes, rest duration, set type (`warmup`, `working`, `drop`, `failure`, `assisted` when meaningful), optional RPE/RIR.
+- Fast defaults copied from prior completed set or last session, with clear distinction between suggested and logged values.
+- One tap to mark a set complete; undo; edit before and after completion; add/remove sets; preserve user actions transactionally.
+- Add/remove/reorder/replace exercises mid-session, mark skipped exercises without silently logging sets.
+- Rest timer with per-exercise preference, background handling, pause, reset, and accessible indication.
+- Accurate duration using timestamps with explicit pause handling; avoid accumulating false time from clocks moving or app restarts.
+- Confirmation on abandoning or deleting a workout; automatic crash-safe resume and idempotent finish.
+- History entries are immutable snapshots of what was actually performed, including exercise names/units at that time where needed.
+
+### 5.3 Workout program editing
+
+- Generate and manage multi-day weekly splits based on days available and experience, e.g. full body, upper/lower, push-pull-legs, or sensible hybrids.
+- Offer clear session exercise list, warmup guidance, main target sets/reps and rest, time estimate, and at least one substitute per common exercise where possible.
+- Customizable training days, program name, exercise order, set counts, rep ranges, rests, replacements, and deload/refresh option.
+- Never automatically overwrite completed sessions or user-edited plans during a refresh.
+- Users can start a Quick Workout independent of the plan and without premium.
+
+---
+
+## 6. Personalized plan engine and progression
+
+**Priority:** Deterministic evidence-informed planning **must work without AI**. AI can augment explanations and suggestions, but no core functionality should depend on model availability.
+
+**Inputs:** goal, experience, available equipment, weekly days, session length, optional exercise exclusions, preferred exercises, recent workouts, recovery feedback if explicitly entered, and workout history.
+
+**Engine rules**
+
+- Provide plausible weekly muscle-group distribution and recoverability; cap volume according to declared experience and session constraints.
+- Avoid duplicate major movement patterns within a constrained session unless purposeful; respect equipment and excluded exercises.
+- Use reasonable starting working ranges; **do not fabricate personal strength starting loads** without supporting history. Start with user-selected weight/reps or a cautious editable suggestion.
+- For suggested progression, use prior completed sessions. Examples: increase reps within target range first; once all target sets reach the upper rep bound with suitable effort, recommend a small load increase based on available increment; otherwise repeat or reduce if performance declines.
+- Respect unit conversions and plate/dumbbell increments; never assume a universal increment across equipment.
+- If a target was missed or multiple sessions degraded, prefer maintaining/reducing load or volume; explain suggestions in plain language and permit override.
+- Do not present an estimated 1RM as a measured record. For a common Epley-style estimate, limit to an appropriate rep range, show estimated label, and handle bodyweight/assisted exercises separately.
+- Record source of recommendation (`history`, `rules`, `AI`) and a concise explanation.
+- Make generation reproducible for the same inputs/seed; test distribution, equipment constraints, time estimates, and negative scenarios.
+
+**Safety boundaries:** Workout suggestions are educational, not medical advice; no diagnosis or unsupported “safe with injury” recommendation; allow user to exclude risky motions; remind users to seek qualified advice for injury/medical concerns.
+
+---
+
+## 7. Offline-first data architecture and sync
+
+### 7.1 Existing stack
+
+| Layer | Requirement |
+|---|---|
+| UI | Flutter Material 3 styled to LiftFlow design tokens. |
+| State / DI | Riverpod, preserving existing conventions. |
+| Navigation | `go_router`, existing route guards. |
+| Local persistence | Drift + SQLite, existing migrations and transactions. |
+| Backend | Supabase Auth, Postgres, RLS, Edge Functions when needed, optional Storage. |
+| Sync | Existing durable outbox, adapted into robust user-scoped bidirectional sync. |
+| Purchase entitlement | Platform native IAP integrated through a maintained SDK/service such as RevenueCat, with server-side validation/webhooks as applicable. |
+| AI | Secure Supabase Edge Function or other backend endpoint; provider API key lives only on server. |
+| CI | GitHub Actions/cloud runners: formatting, analysis, unit/widget/integration tests, Android build when configured; iOS build on macOS runner only. |
+
+Do not introduce an extra state-management framework, second database, or a parallel app architecture without demonstrated need.
+
+### 7.2 Canonical entities (adjust to existing schema, don't blindly replace)
+
+- `user_profiles`: user ID, goal, experience, measurement defaults, units, equipment, availability, preferences, onboarding state, timestamps.
+- `exercises`: global catalog stable IDs/metadata (read-only catalog data, offline cache/seed).
+- `custom_exercises`: user ID, unique ID, custom metadata, timestamps and soft delete.
+- `plans`: ID, owner, version, source, generated date, current status, inputs snapshot and rule version.
+- `plan_days` / `plan_exercises`: ordered schedule, targets, substitution data.
+- `workout_sessions`: UUID, owner, plan snapshot link (nullable), state (`active`, `completed`, `abandoned`), start/finish, pauses, notes, sync version.
+- `session_exercises`: UUID, workout FK, stable exercise FK or name snapshot, order, skipped flag, target snapshot.
+- `logged_sets`: UUID, session exercise FK, sequence, type, actual weight/reps/duration, RPE/RIR, completed timestamp, edited timestamp, deleted/tombstone state.
+- `body_measurements`: optional weight/other explicitly entered data and timestamps.
+- `personal_records`: preferably derived/recalculable from valid completed sets with separate cached projections if required.
+- `notification_preferences`: opt-in choices/default time, time zone, permission state (device settings remain source of truth for OS permission).
+- `sync_outbox` / `sync_cursor` / `sync_state`: operation UUID, owner, entity, operation, payload/version, attempts, sync cursor, last error.
+- `entitlements`: verified premium status/expiration/source, authoritative server data when available, never client-controlled for access grants.
+
+**Data standards**
+
+- UUIDs stable and generated offline; server uses the same IDs where possible.
+- Store weights canonically as kg with adequate precision and explicit unit conversion; avoid cumulative floating-point drift (prefer decimal/integer-scaled representation when suitable).
+- Store height canonically as cm, times in UTC, dates displayed in user's time zone, and intended schedule days/time zone independently.
+- Foreign keys, indexes, uniqueness constraints and non-negative / reasonable range checks.
+- Database schema changes require proper Drift and Supabase versioned migrations and tests. No destructive reset of existing user tables.
+- Ownership enforced by authenticated user ID; never trust a client-provided `owner_id` without RLS enforcing `auth.uid()`.
+
+### 7.3 Sync behavior
+
+- Local-first writes **commit before UI success feedback**; emit durable outbox entries in the same transaction.
+- On reconnect/auth refresh/app resume, retry the outbox with exponential backoff, jitter and bounded retry behavior.
+- Idempotency keys/op IDs and server uniqueness eliminate duplicate sets/sessions on repeated delivery.
+- Pull server changes with cursors/timestamps or version numbers; account for deletions/tombstones.
+- Conflict rules explicit: immutable completed-session events protected, local active session remains editable; if two devices edit same plan concurrently, detect version conflict and present non-destructive choice or merge safe fields. Do not silently discard completed logs.
+- Keep authenticated users' local caches isolated so switching accounts never exposes another account's workouts.
+- Offline status and sync error/retry shown without blocking a workout.
+- Logout with pending changes warns user; protect against outbox loss. Reauth should recover safely.
+- Demonstrate second-device sync, airplane-mode logging, reconnect and idempotent replays in tests.
+
+---
+
+## 8. Supabase setup, Google authentication, and RLS
+
+**Implement with the existing Supabase project configured by the user; do not create a second project by default. Initial authentication is GOOGLE SIGN-IN FIRST, not email/password.** Ask only for *truly missing external access/configuration* in the final blocker list; do not echo existing keys or secrets.
+
+### 8.1 Required Google-first experience
+
+- **One main call to action: `Continue with Google`.** Replace the existing `Email`, `Password`, `Confirm password`, and `Create Account` inputs on the authentication screen. No separate sign-up versus sign-in form: the Google flow handles both new and returning users.
+- After a successful Google login, Supabase Auth creates or returns an authenticated user. Use the durable Supabase `auth.users.id` as the user owner ID, not the Google email as a primary key. Upsert a profile idempotently and route new/incomplete users to onboarding; route returning users to Today or their recoverable active workout.
+- Request only essential identity scopes (`openid`, email, profile); never request Gmail, Drive, contacts, or other Google data for authentication.
+- Include clear consent/legal links and accessible loading, cancel, account-selection, network failure, callback failure, login-blocked, and retry states. Canceling Google sign-in must not create a phantom session.
+- Persist and refresh sessions securely via maintained Supabase SDK mechanisms. On app restart, restore session and route guards without re-prompting unnecessarily. Never log OAuth tokens, auth codes, personal profile details, or private secrets.
+- **Offline behavior:** the first-ever Google login requires internet. A previously authenticated user can access their locally cached workouts and continue logging offline, subject to secure cache isolation; sync resumes when their session/network are valid. Do not describe offline activity as a successful new Google login.
+- Logging out clears the authenticated session, protects or removes user-scoped local caches as documented, and warns about unsynced work. Switching Google accounts must never expose another user's data.
+- If current Phase 3 introduced email/password test accounts, preserve their records/migrations and document a safe transition/account-linking strategy. Never silently merge separate accounts based only on an email string; do not show email/password UI in the initial release.
+
+### 8.2 Technical integration: Google Cloud + Supabase Auth
+
+- Initialize Supabase Flutter from a **project URL and publishable/anon key** supplied through client build configuration. Publishable keys are not authorization; **Row Level Security (RLS) remains mandatory**.
+- In **Google Cloud / Google Auth Platform**, configure the OAuth consent screen (app name, branding, target audience/testing/publishing, support email, minimum scopes). Create the appropriate OAuth client IDs for web/backend and each native platform; do not invent client IDs or redirect URIs.
+- In **Supabase Dashboard → Authentication → Providers → Google**, enable the Google provider and register the required Google web/backend OAuth client credentials. The Google OAuth **client secret stays in Supabase/provider configuration**, not in Flutter, GitHub, or client-accessible build variables.
+- Configure Google's **authorized redirect URI** to the exact Supabase callback provided by that project. Configure Supabase permitted redirect URL(s) and valid mobile deep linking/app links for the chosen Flutter auth method.
+- Set up **Android** using the actual Flutter application ID/package name and OAuth certificate fingerprints for relevant debug, release and Play App Signing credentials. Set up **iOS** using its actual bundle identifier, client ID and URL/deep-link configuration. Do not use placeholder IDs in shipped builds.
+- Implement **one supported authentication approach end to end**, either Supabase's OAuth flow using `signInWithOAuth(OAuthProvider.google, redirectTo: ...)` with properly registered redirects, **or** the maintained native `google_sign_in` approach exchanging provider tokens with Supabase `signInWithIdToken`. Choose based on current package versions and platform behavior; avoid incompatible mixed flows or deprecated recipes.
+- Use modern SDK APIs and consult current official Supabase/Google documentation; use CI test doubles for provider UI but verify real Google login/callback on supported Android and iOS test devices when platform credentials permit.
+
+### 8.3 iOS App Store requirement
+
+- **Google remains the primary authentication method**, including on iOS. However, under Apple's current **App Review Guideline 4.8**, a consumer app using Google to establish the primary user account generally must also provide an equivalent login service that limits collected information, supports private email, and respects advertising-consent requirements.
+- Implement **Sign in with Apple on iOS** through Supabase Auth (or document and validate a genuinely qualifying alternative). This is a **store compliance companion**, not a replacement for Google or a requirement to expose email/password forms. Do not claim the Google-only iOS release is review-ready without confirming that a valid exception applies.
+- Handle private relay email aliases, stable provider-linked user identity, duplicate-account handling, logout and user-requested account deletion. Never auto-link separate Google and Apple accounts by matching email alone.
+
+### 8.4 Database, security, and account lifecycle
+
+- Implement SQL migrations for all cloud entities and an RLS policy on **every user-owned table** for `SELECT`, `INSERT`, `UPDATE`, `DELETE` as appropriate.
+- Prevent one user from reading or modifying another user's data; test direct SQL/API attempts including nested children, custom exercises, and exports.
+- Public curated exercise catalog may be read without user scope only if intentionally public and read-only.
+- Sensitive server actions (AI proxy, delete/export, webhooks, subscription management) validate signed identity or provider signature with minimal privilege.
+- Store third-party private credentials only in backend secrets; never in `.env` committed to Git. Commit `.env.example` with names and dummy descriptions only.
+- Document Supabase dashboard steps for Google/Apple providers, callback URLs, native OAuth client IDs and signing fingerprints, Edge Function deployment, SQL migration application, and RLS testing.
+- Integrate onboarding/profile update with offline local persistence and eventual cloud sync; show state and errors accurately.
+
+**Official integration references:** [Supabase: Sign in with Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Supabase Flutter: native ID-token sign-in](https://supabase.com/docs/reference/dart/auth-signinwithidtoken), [Apple App Review Guidelines §4.8](https://developer.apple.com/app-store/review/guidelines/).
+
+---
+
+## 9. Progress, analytics, PRs and sharing
+
+### Metrics
+
+- Last 7/30/90-day and all-time completed workouts.
+- Total sets, exercise count, workout minutes, strength training volume (`sum(weight × completed reps)` for appropriate exercise types; label limitations).
+- Consistency and adherence to planned sessions; no guilt-oriented or misleading streak logic.
+- Exercise trends: top successful working weight, rep PR, estimated 1RM when applicable, volume, volume load over time.
+- Bodyweight trends **only** from explicit user-entered measurements.
+- Charts handle new accounts, sparse histories, mixed units, same-day multiple sessions, outliers, and deleted/edited sets.
+- All calculations are deterministic, tested and unit-consistent. Do not use fabricated data in production builds.
+
+### Records
+
+- Detect at least: **heaviest completed valid working set**, **most reps at a given weight**, **highest valid estimated 1RM**, and optionally **best single-exercise session volume**.
+- Exclude uncompleted/skipped/invalid sets, handle backfilled sessions, edits and deletions with recomputation.
+- Explain which record was broken and show the old vs new values when available.
+- Avoid creating a new record card for every set that repeats an identical value.
+
+### Image sharing
+
+- Generate real image bytes on-device from a Flutter-rendered template or equivalent implementation, with a stable pixel size and safe layout.
+- Provide a square feed card and vertical Story card, consistent with dark/lime branding.
+- Include optional exercise, achieved number, date, workout stats, and LiftFlow mark.
+- Share through OS native share sheet and optionally save to device with correct permission/error behavior.
+- Preview must match export; honor privacy switches.
+
+---
+
+## 10. Premium, paywall, and purchase lifecycle
+
+**Business model**
+
+- **Free forever:** sign-up, manually create/start workouts, exercise library, reliable set logging, workout history, basic progress, existing data export, and account controls.
+- **Premium:** personalized plan generation/regeneration, advanced periodized suggestions and insights, richer analytics, optional AI training guidance, and extra share templates if desirable.
+- Do not lock access to previously recorded user data after premium expires.
+
+**Implementation**
+
+- Integrate store-compliant in-app subscriptions through Android Google Play Billing and Apple StoreKit using a mature Flutter SDK/RevenueCat if suitable.
+- Products, trial periods, localized prices, renewal terms, and policies come from configured storefronts. **Do not invent price or trial length.**
+- Paywall must include eligibility, purchase, loading, success/failure, cancellation, restore, manage subscriptions, privacy and terms links.
+- Synchronize verified entitlements across devices/accounts. Validate platform/store events on trusted backend or via a correctly configured entitlement provider; protect webhook authenticity and idempotency.
+- Handle expiration, refunds, cancellation, billing grace periods, offline cached entitlement policy, and account switching.
+- Store secrets and private API keys only server side; never grant premium based solely on an editable local boolean.
+- Tests must exercise purchase-success, cancel, error, restore, expiration, and repeated webhook cases with mocks/sandbox environments.
+- Until stores and product IDs are configured, the app can be demoed in a **clearly labeled non-purchasable state**, with all purchase implementation present and a documented external blocker; never pretend live payments work.
+
+---
+
+## 11. AI coaching — working integration with fallback
+
+AI is **optional for basic functionality** and must not interrupt workout logging.
+
+**Use cases**
+
+1. Explain why the plan includes a specific movement/split.
+2. Suggest substitution among available exercises based on equipment/preferences.
+3. Summarize recent performance in plain language.
+4. Offer a cautious next-session suggestion, subject to deterministic rules/validations.
+5. Suggest a plan refresh if schedule/equipment materially changes.
+
+**Constraints**
+
+- Implement behind an authenticated, rate-limited backend function; never put AI credentials in Flutter.
+- Enforce access by server-verified premium entitlement before expensive premium calls.
+- Minimize personal data sent to the model; exclude account email and unnecessary sensitive fields.
+- Return typed structured JSON matching strict response schemas, validate all generated exercise IDs, sets, reps and loads against allowed constraints, and provide a safe rules-based fallback on network/model failure.
+- Show AI suggestions as **suggestions**, with rationale and user confirmation before altering a plan.
+- No diagnosis, treatment advice, exaggerated injury safety or misleading claims about model accuracy.
+- Rate limits, timeouts, billing caps, abuse protection, basic logging without personal workout notes, and failure handling documented.
+- If no model provider key is configured, deterministic personalization remains fully functional and premium AI controls display an accurate unavailable/configuration state; no scripted fake AI answers.
+
+---
+
+## 12. Reminders, accessibility, and quality of experience
+
+### Notifications
+
+- Optional local workout reminders based on planned days/user preference and time zone.
+- Optional rest timer notifications where supported; handle permissions and platform limits.
+- Permission requests occur in context with understandable opt-in controls; never assume enabled.
+- Notification clicks deep-link to the correct session/detail where possible.
+
+### UX quality
+
+- Visual parity with supplied designs: cohesive near-black backgrounds, sharp contrast, lime CTAs, clear hierarchy and consistent spacing.
+- Fast completion of common actions: **start workout**, **mark set**, **edit weight/reps**, **switch exercise**, **finish**.
+- Layouts for small Android screens and larger devices; respect keyboard, safe areas, landscape when practical, and dynamic font scale.
+- Clear semantic labels, minimum practical tap areas, usable focus order, contrast, screen-reader support, haptics that can be disabled.
+- Skeleton/loading states, empty states, friendly validation, toasts/snackbars, recoverable error screens, confirmation for destructive actions.
+- No dead navigation items, invisible text, overflowing buttons, or sample-only metrics in production.
+- Localize unit displays and date formats to user selection without mutating canonical storage.
+
+### Performance targets (verify, don't fabricate)
+
+- Normal set-logging must not wait on network calls.
+- Smooth scrolling/search with catalog cached locally and indexed.
+- Avoid unbounded widget rebuilds, N+1 database queries, large uncompressed assets, and excessive bundle size.
+- Report actual measured build/test/performance results where measurable; otherwise label targets as unverified.
+
+---
+
+## 13. Data protection and store readiness
+
+- Privacy policy and terms links (real user-provided URLs required before production publishing).
+- Clear account data collection explanation during sign-up and user-initiated export/deletion.
+- Authentication tokens in secure platform storage as recommended by the SDK; no tokens in screenshots/log output.
+- Secret scanning, dependency vulnerability review, and restricted GitHub/CI environment secrets.
+- Correct RLS and private storage policies; ensure ownership cannot be forged through API requests.
+- Minimal optional telemetry, crash logs with personal data scrubbing, consent/opt-out when applicable.
+- Policy review for both Apple and Google before publishing, including subscription disclosure, data safety/privacy disclosures, account deletion, and any region-specific compliance.
+- Prepare icons, splash, screenshots, accessible descriptions, permissions explanations, build identifiers/versioning, release notes, and release build variants.
+- **Native IAP policy:** do not replace subscriptions for in-app digital features with a web checkout without verifying current platform rules and eligibility.
+- **iOS:** signing, provisioning, App Store Connect, and device testing require Apple credentials and macOS-compatible build infrastructure. Build the code now; truthfully report remaining publishing prerequisites.
+- **Android:** configure signing safely, Play Console product IDs and sandbox testing when credentials exist.
+
+---
+
+## 14. Technical organization and engineering standards
+
+Follow existing project folder structure where appropriate. If the repo lacks clean separation, organize by domain/feature and avoid a wholesale rewrite:
+
+```text
+lib/
+  app/                 # bootstrap, routing, theme, configuration
+  core/                # shared widgets, errors, units, clocks, utilities
+  data/                # existing Drift, migrations, Supabase, repositories, sync
+  features/
+    auth/
+    onboarding/
+    profile/
+    exercises/
+    plans/
+    workouts/
+    history/
+    progress/
+    records/
+    sharing/
+    premium/
+    ai/
+    notifications/
+    settings/
+  main.dart
+supabase/
+  migrations/          # versioned SQL and RLS
+  functions/           # authenticated AI/secure actions, if needed
+test/                  # domain/repo/widget/security-related tests
+integration_test/      # end-to-end journeys
+.github/workflows/     # repeatable cloud checks
+docs/                  # env setup, architecture, release instructions
+```
+
+**Standards**
+
+- Null-safe modern Dart, repository/project lint rules, dependency injection and testable interfaces.
+- Separate presentation logic from business rules, persistence, and network side effects.
+- Avoid God widgets and business logic duplicated in screens.
+- Typed domain models, clear immutable snapshots, predictable error states, cancellation and retry semantics.
+- No extra large frameworks solely for a small feature; use maintained dependencies and pin compatible versions.
+- Build with stable Flutter/Dart versions already compatible with the repository unless justified.
+- Keep code formatted and analyzer clean; add tests for new behaviors and migration upgrades.
+- Use feature flags only for genuinely unavailable external integration, not to mask incomplete internal work.
+- Add analytics events only where privacy-consistent and configured; absence of analytics credentials must not block app usage.
+
+---
+
+## 15. Acceptance test matrix — the release contract
+
+Implement automated tests wherever possible and provide manual device test instructions for hardware/store-specific cases.
+
+| ID | Scenario | Pass condition |
+|---|---|---|
+| AUTH-01 | New user taps Continue with Google | Real Google account picker/OAuth succeeds, Supabase user/profile created once, onboarding displayed. |
+| AUTH-02 | Returning Google user signs in | Same account/user ID restored; existing plans/workouts visible and onboarding not unnecessarily repeated. |
+| AUTH-03 | Relaunch signed-in app | Valid persisted session restores correctly without losing profile or active workout. |
+| AUTH-04 | Cancel/reject/fail Google login or return via malformed redirect | No phantom account; clear message and retry; no token leakage; auth guards remain correct. |
+| AUTH-05 | App opens offline after successful prior login | User-scoped local workouts remain usable offline; new users cannot bypass OAuth; sync resumes after reconnect. |
+| AUTH-06 | Change Google account / log out with pending sync | No cross-account cache leakage; pending changes handled safely. |
+| AUTH-07 | iOS equivalent login where App Store requires it | Sign in with Apple (or qualifying alternative) authenticates via Supabase and is tested on iOS when configured. |
+| AUTH-08 | Inspect initial auth UI | No password, confirm-password, email-verification or password-reset forms are presented. |
+| ONB-01 | Complete each onboarding section | All answers survive back navigation/relaunch and review edits. |
+| ONB-02 | Change Metric/Imperial repeatedly | Values round-trip safely; no double conversion. |
+| PLAN-01 | Generate for 2/3/4/5/6 days | Valid distribution, exercises obey equipment/exclusion/duration constraints. |
+| PLAN-02 | Edit/regenerate plan | Future sessions update; historical snapshots unchanged. |
+| EX-01 | Find and filter catalog offline | Fast and correct results; custom exercise survives relaunch. |
+| WORK-01 | Quick workout with 3+ exercises | Log/edit/undo/reorder/replace sets and finish; data persistent. |
+| WORK-02 | Force-close during active workout | Resume with no missing or duplicated sets. |
+| WORK-03 | Airplane-mode workout | Full workout works; immediate local history/progress update. |
+| WORK-04 | Repeat finish/undo actions | Idempotent writes; no duplicate set/session records. |
+| WORK-05 | Abandon and delete | Confirmation, correct projections/recomputed history, no orphan records. |
+| SYNC-01 | Offline then reconnect | Outbox empties eventually without duplicates or lost events. |
+| SYNC-02 | Second-device restore | Authenticated plan, workouts, profile, and metrics round-trip. |
+| SYNC-03 | Different users on one device | No local or cloud cross-account data leakage. |
+| SYNC-04 | Concurrent multi-device edit | Conflict handled explicitly and preserves completed workouts. |
+| SEC-01 | Attempt cross-user Supabase requests | RLS rejects read/write/delete across accounts. |
+| SEC-02 | Inspect client artifact/config | No privileged backend, payment, or AI secrets embedded. |
+| PROG-01 | Complete 3 workouts with distinct sets | Charts, volume, dates, counts match computed truth. |
+| PROG-02 | Edit/delete historical set | PRs and trends recompute correctly. |
+| PR-01 | Beat known valid set | Correct PR identified, once, with baseline comparison. |
+| SHARE-01 | Export square and vertical card | Actual generated image renders, saves/shares; no sensitive default fields. |
+| PAY-01 | Sandbox purchase/restore/cancel/expire | Only verified entitlement unlocks; cancellation retains logs. |
+| PAY-02 | Products not configured | Clear, non-deceptive unavailable state, not fake purchase. |
+| AI-01 | Valid premium AI suggestion | Structured validated output; no automatic plan overwrite. |
+| AI-02 | Missing key/offline/timeout | Safe deterministic fallback; logging unaffected. |
+| PREF-01 | Edit measurements/units/goals | Settings persist and don't retroactively rewrite log values. |
+| PRIV-01 | Export and account deletion | Real export; verified deletion and local cleanup without residual exposure. |
+| UI-01 | Small device + large text + offline/error | No critical overflow, inaccessible CTA or dead navigation. |
+| CI-01 | Existing and new automated tests | Passing format, analyze, unit/widget/integration/migration suite as environment allows. |
+| BUILD-01 | Cloud Android build | Build artifact produced if Android toolchain/credentials available; precise status reported. |
+| BUILD-02 | iOS build preparation | iOS-compatible code/assets/config present; only claim signed binary if macOS/signing completed. |
+
+**Additional test coverage**
+
+- Unit: set calculations, unit conversion, volume, PR edge cases, plan constraints, progression heuristics, time-zone/schedule calculations, entitlement state machine.
+- Persistence: Drift schema migrations from prior versions, transactions, rollback, outbox order, tombstones, duplicate operations, recovery from process death.
+- Integration: Google OAuth account creation and returning sign-in, callback/deep-link errors, iOS equivalent login, server reconnect and retry, RLS, multi-device conflict, Edge Function validation/rate limits, billing webhooks.
+- Widget: each screen, onboarding edits, empty/error/loading, workout controls, accessibility semantics.
+- E2E: Journeys A–E above, with authenticated test user data and reliable cleanup.
+- No tests that merely assert a static sample screen when the requirement is real interactive behavior.
+
+---
+
+## 16. Cloud-first delivery, GitHub, and verification workflow
+
+Execute this as **one implementation job**. Multiple small commits/checkpoints are acceptable; separate user approvals are not necessary for each module.
+
+1. Inspect repo and connected draft PR; preserve approved code and resolve existing issues.
+2. Apply technical and data schema changes incrementally, adding migrations/tests as you go.
+3. Finish all screen flows, real repositories, validations and backend integrations.
+4. Implement plan engine, progress/PR calculations, sharing, notifications, premium wiring and AI endpoint/fallback.
+5. Polish the whole design and app behavior against Figma, including all interaction/empty/error states.
+6. Run `dart format`, `flutter analyze`, `flutter test`, migration/security tests and integration tests that the environment supports.
+7. Produce a debug/release Android build if cloud runner supports it; set up iOS CI build with macOS runner if accessible.
+8. Push changes to a feature branch and create/update a single comprehensive PR (or use the repo's established branch/PR process), including screenshots, test outcomes, migration steps and known external blockers.
+9. Provide documentation so another cloud session or laptop can continue without copying local files.
+
+**Suggested GitHub Actions checks**
+
+- Format and static analysis.
+- Flutter tests and coverage report.
+- Supabase SQL migration/RLS checks with isolated test environment when feasible.
+- Android CI build (debug APK and/or unsigned artifact) with artifact retention and without embedding secrets.
+- Integration/E2E tests in a suitable remote runner/emulator where supported.
+- Optional macOS iOS compile job only when a macOS runner is enabled; signing/distribution is separately configured.
+
+Never assume a green CI check if it did not run. Record exact commands, results and environmental limitations.
+
+---
+
+## 17. Required external inputs and configuration checklist
+
+**Use existing working connections where available.** Only request missing values through appropriate secret/config channels; never request or paste database passwords in PR comments.
+
+| External requirement | What Codex can implement now | What owner must eventually configure |
+|---|---|---|
+| GitHub repo access | Full code, PR, workflows, test docs | Repo write/CI permissions if not already granted. |
+| Supabase | Google-first Auth client integration, session/profile/sync, SQL/RLS migrations, Edge Functions | Existing project URL and publishable key; owner access to enable Google and iOS Apple providers, register allowed redirects and apply schema. |
+| Google Cloud / Google Auth Platform | OAuth implementation and documented client setup | OAuth consent-screen branding/scopes, web OAuth ID and confidential secret in Supabase, Android client/fingerprints, iOS client/bundle ID, test users/production audience as applicable. |
+| Apple authentication for iOS | Flutter/Supabase Sign in with Apple integration and tests | Apple Developer app capabilities/service configuration and signing/entitlements where required by App Review Guideline 4.8. |
+| Supabase private secrets | Secure function env references and setup docs | AI/vendor secret and function deployment; never client bundle. |
+| Google Play Console | Android billing code, products config mapping, tests scaffolding | App entry, merchant account as applicable, subscription products, test accounts, signed builds. |
+| App Store Connect | iOS billing code, metadata, iOS configs | Apple developer membership, bundle ID, products, signing/certificates, macOS runner. |
+| RevenueCat (optional selected provider) | Entitlement SDK and webhook integration | Project/app setup, store mapping, appropriate public SDK keys and private webhook secrets. |
+| AI provider | Typed endpoint, validation, fallback, tests | Backend API key, usage budget, selected model/provider. |
+| App legal/support | Link surfaces, settings, consent/deletion UX | Published privacy policy, terms, support contact, store disclosure details. |
+| Push/notifications | Local reminders now; remote-ready interfaces only if needed | Remote push credentials only if remote push is actually implemented. |
+| Asset/store metadata | App icons/screenshots placeholders using original assets, release docs | Final approved branding and store marketing text where applicable. |
+
+**Do not hold the core app hostage to unrelated account approvals.** Finish offline workout, plans/rules engine, charts, cards, settings, robust architecture, tests and cloud integration code while noting store/deployment credentials required for final verification.
+
+---
+
+## 18. Final deliverables — not optional
+
+At the end of this **one-phase build**, provide:
+
+1. **Working GitHub PR/branch** containing all app code, Google-first authentication, applicable iOS Apple equivalent, migrations, backend functions, tests, UI, CI and assets.
+2. **Complete feature status table**: `implemented + verified`, `implemented but integration unverified`, `blocked externally`, or `not implemented` — no vague "done" labels.
+3. **Current user flows** captured in screenshots or video where tooling allows: onboarding, plan, multi-exercise session, summary, progress, PR share, premium and settings.
+4. **All build/test evidence**: commands, counts and output summaries, platform build artifacts and links if actually generated.
+5. **Supabase schema/RLS migration artifacts**, with precise safe instructions for applying them and verifying test users.
+6. **Configuration guide** (`docs/SETUP_CLOUD.md` and `.env.example`) listing required environment variable names (not secret values), Google Cloud OAuth + Supabase Auth provider/callback configuration, Android signing certificate fingerprints, iOS equivalent login configuration, backend deployment and GitHub Actions setup.
+7. **Release checklist** (`docs/RELEASE_CHECKLIST.md`) for Google Play and Apple App Store, including billing sandbox and privacy checks.
+8. **Known limitations and external blockers** with exact next action, owner and validation procedure.
+9. **Architecture summary** covering local/cloud authority, sync/merge rules, plan generation, entitlement trust boundary and AI failure behavior.
+10. **No regressions:** preserve the original already-approved Phase 1/2 behavior and pass applicable prior tests.
+
+### Required response format from Codex
+
+```markdown
+# LiftFlow One-Phase Full App Delivery
+
+## Implementation summary
+[What was implemented, including real integrations]
+
+## GitHub branch / PR
+[Exact links if available]
+
+## Complete feature-by-feature status
+| Feature | Status | Evidence / test / file |
+
+## What I verified
+[Exact test and build commands plus results]
+
+## Architecture and security
+[Offline-first, sync, RLS, IAP, AI controls]
+
+## External credentials/accounts still required
+[Only actual blockers, with safe configuration instructions]
+
+## App screenshots / artifacts
+[Actual produced paths or PR attachments]
+
+## Outstanding issues
+[Clear list, never hide incomplete work]
+
+## Release readiness
+[Android / iOS truthful status and next steps]
+```
+
+---
+
+## 19. Final acceptance declaration
+
+**This authorization covers the complete LiftFlow application in one implementation phase.** You are authorized to inspect, modify, test, document, and integrate the existing code necessary to satisfy this PRD. Do not ask for phase-by-phase authorization or end at a UI-only prototype.
+
+The objective is a working **fitness product**, not a slideshow of screens: real Google authentication (with applicable iOS equivalent), real onboarding, real workout plans, real offline set logging, real recovery, real history and progress, legitimate PR detection/sharing, appropriately verified premium entitlements, and secure optional AI assistance.
+
+If some services cannot be configured with the permissions available, **finish everything possible, test what is testable, and precisely distinguish implementation from unverified external deployment**. Never invent credentials, external account access, verified purchases, or signed store releases.

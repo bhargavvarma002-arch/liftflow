@@ -1097,6 +1097,15 @@ class $WorkoutPlansTable extends WorkoutPlans
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $WorkoutPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -1141,7 +1150,13 @@ class $WorkoutPlansTable extends WorkoutPlans
     defaultValue: const Constant(1),
   );
   @override
-  List<GeneratedColumn> get $columns => [id, createdAt, updatedAt, revision];
+  List<GeneratedColumn> get $columns => [
+    userId,
+    id,
+    createdAt,
+    updatedAt,
+    revision,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1154,6 +1169,12 @@ class $WorkoutPlansTable extends WorkoutPlans
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -1190,6 +1211,10 @@ class $WorkoutPlansTable extends WorkoutPlans
   WorkoutPlan map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return WorkoutPlan(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -1216,11 +1241,13 @@ class $WorkoutPlansTable extends WorkoutPlans
 }
 
 class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
+  final String? userId;
   final String id;
   final DateTime createdAt;
   final DateTime updatedAt;
   final int revision;
   const WorkoutPlan({
+    this.userId,
     required this.id,
     required this.createdAt,
     required this.updatedAt,
@@ -1229,6 +1256,9 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
     map['id'] = Variable<String>(id);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -1238,6 +1268,9 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
 
   WorkoutPlansCompanion toCompanion(bool nullToAbsent) {
     return WorkoutPlansCompanion(
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
       id: Value(id),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -1251,6 +1284,7 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WorkoutPlan(
+      userId: serializer.fromJson<String?>(json['userId']),
       id: serializer.fromJson<String>(json['id']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -1261,6 +1295,7 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<String?>(userId),
       'id': serializer.toJson<String>(id),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1269,11 +1304,13 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   }
 
   WorkoutPlan copyWith({
+    Value<String?> userId = const Value.absent(),
     String? id,
     DateTime? createdAt,
     DateTime? updatedAt,
     int? revision,
   }) => WorkoutPlan(
+    userId: userId.present ? userId.value : this.userId,
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1281,6 +1318,7 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   );
   WorkoutPlan copyWithCompanion(WorkoutPlansCompanion data) {
     return WorkoutPlan(
+      userId: data.userId.present ? data.userId.value : this.userId,
       id: data.id.present ? data.id.value : this.id,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1291,6 +1329,7 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   @override
   String toString() {
     return (StringBuffer('WorkoutPlan(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1300,11 +1339,12 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
   }
 
   @override
-  int get hashCode => Object.hash(id, createdAt, updatedAt, revision);
+  int get hashCode => Object.hash(userId, id, createdAt, updatedAt, revision);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WorkoutPlan &&
+          other.userId == this.userId &&
           other.id == this.id &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -1312,12 +1352,14 @@ class WorkoutPlan extends DataClass implements Insertable<WorkoutPlan> {
 }
 
 class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
+  final Value<String?> userId;
   final Value<String> id;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> revision;
   final Value<int> rowid;
   const WorkoutPlansCompanion({
+    this.userId = const Value.absent(),
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1325,6 +1367,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
     this.rowid = const Value.absent(),
   });
   WorkoutPlansCompanion.insert({
+    this.userId = const Value.absent(),
     required String id,
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -1334,6 +1377,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<WorkoutPlan> custom({
+    Expression<String>? userId,
     Expression<String>? id,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1341,6 +1385,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (id != null) 'id': id,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1350,6 +1395,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
   }
 
   WorkoutPlansCompanion copyWith({
+    Value<String?>? userId,
     Value<String>? id,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -1357,6 +1403,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
     Value<int>? rowid,
   }) {
     return WorkoutPlansCompanion(
+      userId: userId ?? this.userId,
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1368,6 +1415,9 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -1389,6 +1439,7 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlan> {
   @override
   String toString() {
     return (StringBuffer('WorkoutPlansCompanion(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2812,6 +2863,80 @@ class $WorkoutSessionsTable extends WorkoutSessions
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $WorkoutSessionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Workout'),
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _pausedAtMeta = const VerificationMeta(
+    'pausedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pausedAt = GeneratedColumn<DateTime>(
+    'paused_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pausedSecondsMeta = const VerificationMeta(
+    'pausedSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> pausedSeconds = GeneratedColumn<int>(
+    'paused_seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pausedRestSecondsMeta = const VerificationMeta(
+    'pausedRestSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> pausedRestSeconds = GeneratedColumn<int>(
+    'paused_rest_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -2958,6 +3083,13 @@ class $WorkoutSessionsTable extends WorkoutSessions
   );
   @override
   List<GeneratedColumn> get $columns => [
+    userId,
+    name,
+    notes,
+    pausedAt,
+    pausedSeconds,
+    pausedRestSeconds,
+    deletedAt,
     id,
     planVersionId,
     status,
@@ -2984,6 +3116,54 @@ class $WorkoutSessionsTable extends WorkoutSessions
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('paused_at')) {
+      context.handle(
+        _pausedAtMeta,
+        pausedAt.isAcceptableOrUnknown(data['paused_at']!, _pausedAtMeta),
+      );
+    }
+    if (data.containsKey('paused_seconds')) {
+      context.handle(
+        _pausedSecondsMeta,
+        pausedSeconds.isAcceptableOrUnknown(
+          data['paused_seconds']!,
+          _pausedSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('paused_rest_seconds')) {
+      context.handle(
+        _pausedRestSecondsMeta,
+        pausedRestSeconds.isAcceptableOrUnknown(
+          data['paused_rest_seconds']!,
+          _pausedRestSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -3109,6 +3289,34 @@ class $WorkoutSessionsTable extends WorkoutSessions
   WorkoutSession map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return WorkoutSession(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      )!,
+      pausedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}paused_at'],
+      ),
+      pausedSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paused_seconds'],
+      )!,
+      pausedRestSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paused_rest_seconds'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -3171,6 +3379,13 @@ class $WorkoutSessionsTable extends WorkoutSessions
 }
 
 class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
+  final String? userId;
+  final String name;
+  final String notes;
+  final DateTime? pausedAt;
+  final int pausedSeconds;
+  final int? pausedRestSeconds;
+  final DateTime? deletedAt;
   final String id;
   final String? planVersionId;
   final String status;
@@ -3185,6 +3400,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   final DateTime clientUpdatedAt;
   final int revision;
   const WorkoutSession({
+    this.userId,
+    required this.name,
+    required this.notes,
+    this.pausedAt,
+    required this.pausedSeconds,
+    this.pausedRestSeconds,
+    this.deletedAt,
     required this.id,
     this.planVersionId,
     required this.status,
@@ -3202,6 +3424,21 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
+    map['name'] = Variable<String>(name);
+    map['notes'] = Variable<String>(notes);
+    if (!nullToAbsent || pausedAt != null) {
+      map['paused_at'] = Variable<DateTime>(pausedAt);
+    }
+    map['paused_seconds'] = Variable<int>(pausedSeconds);
+    if (!nullToAbsent || pausedRestSeconds != null) {
+      map['paused_rest_seconds'] = Variable<int>(pausedRestSeconds);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     map['id'] = Variable<String>(id);
     if (!nullToAbsent || planVersionId != null) {
       map['plan_version_id'] = Variable<String>(planVersionId);
@@ -3226,6 +3463,21 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
 
   WorkoutSessionsCompanion toCompanion(bool nullToAbsent) {
     return WorkoutSessionsCompanion(
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
+      name: Value(name),
+      notes: Value(notes),
+      pausedAt: pausedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedAt),
+      pausedSeconds: Value(pausedSeconds),
+      pausedRestSeconds: pausedRestSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedRestSeconds),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
       id: Value(id),
       planVersionId: planVersionId == null && nullToAbsent
           ? const Value.absent()
@@ -3254,6 +3506,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WorkoutSession(
+      userId: serializer.fromJson<String?>(json['userId']),
+      name: serializer.fromJson<String>(json['name']),
+      notes: serializer.fromJson<String>(json['notes']),
+      pausedAt: serializer.fromJson<DateTime?>(json['pausedAt']),
+      pausedSeconds: serializer.fromJson<int>(json['pausedSeconds']),
+      pausedRestSeconds: serializer.fromJson<int?>(json['pausedRestSeconds']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       id: serializer.fromJson<String>(json['id']),
       planVersionId: serializer.fromJson<String?>(json['planVersionId']),
       status: serializer.fromJson<String>(json['status']),
@@ -3277,6 +3536,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<String?>(userId),
+      'name': serializer.toJson<String>(name),
+      'notes': serializer.toJson<String>(notes),
+      'pausedAt': serializer.toJson<DateTime?>(pausedAt),
+      'pausedSeconds': serializer.toJson<int>(pausedSeconds),
+      'pausedRestSeconds': serializer.toJson<int?>(pausedRestSeconds),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'id': serializer.toJson<String>(id),
       'planVersionId': serializer.toJson<String?>(planVersionId),
       'status': serializer.toJson<String>(status),
@@ -3294,6 +3560,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   }
 
   WorkoutSession copyWith({
+    Value<String?> userId = const Value.absent(),
+    String? name,
+    String? notes,
+    Value<DateTime?> pausedAt = const Value.absent(),
+    int? pausedSeconds,
+    Value<int?> pausedRestSeconds = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
     String? id,
     Value<String?> planVersionId = const Value.absent(),
     String? status,
@@ -3308,6 +3581,15 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
     DateTime? clientUpdatedAt,
     int? revision,
   }) => WorkoutSession(
+    userId: userId.present ? userId.value : this.userId,
+    name: name ?? this.name,
+    notes: notes ?? this.notes,
+    pausedAt: pausedAt.present ? pausedAt.value : this.pausedAt,
+    pausedSeconds: pausedSeconds ?? this.pausedSeconds,
+    pausedRestSeconds: pausedRestSeconds.present
+        ? pausedRestSeconds.value
+        : this.pausedRestSeconds,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     id: id ?? this.id,
     planVersionId: planVersionId.present
         ? planVersionId.value
@@ -3326,6 +3608,17 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   );
   WorkoutSession copyWithCompanion(WorkoutSessionsCompanion data) {
     return WorkoutSession(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      name: data.name.present ? data.name.value : this.name,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      pausedAt: data.pausedAt.present ? data.pausedAt.value : this.pausedAt,
+      pausedSeconds: data.pausedSeconds.present
+          ? data.pausedSeconds.value
+          : this.pausedSeconds,
+      pausedRestSeconds: data.pausedRestSeconds.present
+          ? data.pausedRestSeconds.value
+          : this.pausedRestSeconds,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       id: data.id.present ? data.id.value : this.id,
       planVersionId: data.planVersionId.present
           ? data.planVersionId.value
@@ -3363,6 +3656,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   @override
   String toString() {
     return (StringBuffer('WorkoutSession(')
+          ..write('userId: $userId, ')
+          ..write('name: $name, ')
+          ..write('notes: $notes, ')
+          ..write('pausedAt: $pausedAt, ')
+          ..write('pausedSeconds: $pausedSeconds, ')
+          ..write('pausedRestSeconds: $pausedRestSeconds, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('id: $id, ')
           ..write('planVersionId: $planVersionId, ')
           ..write('status: $status, ')
@@ -3382,6 +3682,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
 
   @override
   int get hashCode => Object.hash(
+    userId,
+    name,
+    notes,
+    pausedAt,
+    pausedSeconds,
+    pausedRestSeconds,
+    deletedAt,
     id,
     planVersionId,
     status,
@@ -3400,6 +3707,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WorkoutSession &&
+          other.userId == this.userId &&
+          other.name == this.name &&
+          other.notes == this.notes &&
+          other.pausedAt == this.pausedAt &&
+          other.pausedSeconds == this.pausedSeconds &&
+          other.pausedRestSeconds == this.pausedRestSeconds &&
+          other.deletedAt == this.deletedAt &&
           other.id == this.id &&
           other.planVersionId == this.planVersionId &&
           other.status == this.status &&
@@ -3416,6 +3730,13 @@ class WorkoutSession extends DataClass implements Insertable<WorkoutSession> {
 }
 
 class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
+  final Value<String?> userId;
+  final Value<String> name;
+  final Value<String> notes;
+  final Value<DateTime?> pausedAt;
+  final Value<int> pausedSeconds;
+  final Value<int?> pausedRestSeconds;
+  final Value<DateTime?> deletedAt;
   final Value<String> id;
   final Value<String?> planVersionId;
   final Value<String> status;
@@ -3431,6 +3752,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
   final Value<int> revision;
   final Value<int> rowid;
   const WorkoutSessionsCompanion({
+    this.userId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.pausedAt = const Value.absent(),
+    this.pausedSeconds = const Value.absent(),
+    this.pausedRestSeconds = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.id = const Value.absent(),
     this.planVersionId = const Value.absent(),
     this.status = const Value.absent(),
@@ -3447,6 +3775,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
     this.rowid = const Value.absent(),
   });
   WorkoutSessionsCompanion.insert({
+    this.userId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.pausedAt = const Value.absent(),
+    this.pausedSeconds = const Value.absent(),
+    this.pausedRestSeconds = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     required String id,
     this.planVersionId = const Value.absent(),
     required String status,
@@ -3469,6 +3804,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
        currentReps = Value(currentReps),
        clientUpdatedAt = Value(clientUpdatedAt);
   static Insertable<WorkoutSession> custom({
+    Expression<String>? userId,
+    Expression<String>? name,
+    Expression<String>? notes,
+    Expression<DateTime>? pausedAt,
+    Expression<int>? pausedSeconds,
+    Expression<int>? pausedRestSeconds,
+    Expression<DateTime>? deletedAt,
     Expression<String>? id,
     Expression<String>? planVersionId,
     Expression<String>? status,
@@ -3485,6 +3827,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (name != null) 'name': name,
+      if (notes != null) 'notes': notes,
+      if (pausedAt != null) 'paused_at': pausedAt,
+      if (pausedSeconds != null) 'paused_seconds': pausedSeconds,
+      if (pausedRestSeconds != null) 'paused_rest_seconds': pausedRestSeconds,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (id != null) 'id': id,
       if (planVersionId != null) 'plan_version_id': planVersionId,
       if (status != null) 'status': status,
@@ -3505,6 +3854,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
   }
 
   WorkoutSessionsCompanion copyWith({
+    Value<String?>? userId,
+    Value<String>? name,
+    Value<String>? notes,
+    Value<DateTime?>? pausedAt,
+    Value<int>? pausedSeconds,
+    Value<int?>? pausedRestSeconds,
+    Value<DateTime?>? deletedAt,
     Value<String>? id,
     Value<String?>? planVersionId,
     Value<String>? status,
@@ -3521,6 +3877,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
     Value<int>? rowid,
   }) {
     return WorkoutSessionsCompanion(
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      notes: notes ?? this.notes,
+      pausedAt: pausedAt ?? this.pausedAt,
+      pausedSeconds: pausedSeconds ?? this.pausedSeconds,
+      pausedRestSeconds: pausedRestSeconds ?? this.pausedRestSeconds,
+      deletedAt: deletedAt ?? this.deletedAt,
       id: id ?? this.id,
       planVersionId: planVersionId ?? this.planVersionId,
       status: status ?? this.status,
@@ -3542,6 +3905,27 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (pausedAt.present) {
+      map['paused_at'] = Variable<DateTime>(pausedAt.value);
+    }
+    if (pausedSeconds.present) {
+      map['paused_seconds'] = Variable<int>(pausedSeconds.value);
+    }
+    if (pausedRestSeconds.present) {
+      map['paused_rest_seconds'] = Variable<int>(pausedRestSeconds.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -3592,6 +3976,13 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSession> {
   @override
   String toString() {
     return (StringBuffer('WorkoutSessionsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('name: $name, ')
+          ..write('notes: $notes, ')
+          ..write('pausedAt: $pausedAt, ')
+          ..write('pausedSeconds: $pausedSeconds, ')
+          ..write('pausedRestSeconds: $pausedRestSeconds, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('id: $id, ')
           ..write('planVersionId: $planVersionId, ')
           ..write('status: $status, ')
@@ -3617,6 +4008,36 @@ class $SessionExercisesTable extends SessionExercises
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $SessionExercisesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _skippedMeta = const VerificationMeta(
+    'skipped',
+  );
+  @override
+  late final GeneratedColumn<bool> skipped = GeneratedColumn<bool>(
+    'skipped',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("skipped" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isExternalLoadMeta = const VerificationMeta(
+    'isExternalLoad',
+  );
+  @override
+  late final GeneratedColumn<bool> isExternalLoad = GeneratedColumn<bool>(
+    'is_external_load',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_external_load" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -3771,6 +4192,8 @@ class $SessionExercisesTable extends SessionExercises
   );
   @override
   List<GeneratedColumn> get $columns => [
+    skipped,
+    isExternalLoad,
     id,
     sessionId,
     planExerciseId,
@@ -3797,6 +4220,21 @@ class $SessionExercisesTable extends SessionExercises
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('skipped')) {
+      context.handle(
+        _skippedMeta,
+        skipped.isAcceptableOrUnknown(data['skipped']!, _skippedMeta),
+      );
+    }
+    if (data.containsKey('is_external_load')) {
+      context.handle(
+        _isExternalLoadMeta,
+        isExternalLoad.isAcceptableOrUnknown(
+          data['is_external_load']!,
+          _isExternalLoadMeta,
+        ),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -3928,6 +4366,14 @@ class $SessionExercisesTable extends SessionExercises
   SessionExercise map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SessionExercise(
+      skipped: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}skipped'],
+      )!,
+      isExternalLoad: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_external_load'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -3990,6 +4436,8 @@ class $SessionExercisesTable extends SessionExercises
 }
 
 class SessionExercise extends DataClass implements Insertable<SessionExercise> {
+  final bool skipped;
+  final bool isExternalLoad;
   final String id;
   final String sessionId;
   final String? planExerciseId;
@@ -4004,6 +4452,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   final DateTime createdAt;
   final int revision;
   const SessionExercise({
+    required this.skipped,
+    required this.isExternalLoad,
     required this.id,
     required this.sessionId,
     this.planExerciseId,
@@ -4021,6 +4471,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['skipped'] = Variable<bool>(skipped);
+    map['is_external_load'] = Variable<bool>(isExternalLoad);
     map['id'] = Variable<String>(id);
     map['session_id'] = Variable<String>(sessionId);
     if (!nullToAbsent || planExerciseId != null) {
@@ -4041,6 +4493,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
 
   SessionExercisesCompanion toCompanion(bool nullToAbsent) {
     return SessionExercisesCompanion(
+      skipped: Value(skipped),
+      isExternalLoad: Value(isExternalLoad),
       id: Value(id),
       sessionId: Value(sessionId),
       planExerciseId: planExerciseId == null && nullToAbsent
@@ -4065,6 +4519,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SessionExercise(
+      skipped: serializer.fromJson<bool>(json['skipped']),
+      isExternalLoad: serializer.fromJson<bool>(json['isExternalLoad']),
       id: serializer.fromJson<String>(json['id']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       planExerciseId: serializer.fromJson<String?>(json['planExerciseId']),
@@ -4086,6 +4542,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'skipped': serializer.toJson<bool>(skipped),
+      'isExternalLoad': serializer.toJson<bool>(isExternalLoad),
       'id': serializer.toJson<String>(id),
       'sessionId': serializer.toJson<String>(sessionId),
       'planExerciseId': serializer.toJson<String?>(planExerciseId),
@@ -4105,6 +4563,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   }
 
   SessionExercise copyWith({
+    bool? skipped,
+    bool? isExternalLoad,
     String? id,
     String? sessionId,
     Value<String?> planExerciseId = const Value.absent(),
@@ -4119,6 +4579,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
     DateTime? createdAt,
     int? revision,
   }) => SessionExercise(
+    skipped: skipped ?? this.skipped,
+    isExternalLoad: isExternalLoad ?? this.isExternalLoad,
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
     planExerciseId: planExerciseId.present
@@ -4138,6 +4600,10 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   );
   SessionExercise copyWithCompanion(SessionExercisesCompanion data) {
     return SessionExercise(
+      skipped: data.skipped.present ? data.skipped.value : this.skipped,
+      isExternalLoad: data.isExternalLoad.present
+          ? data.isExternalLoad.value
+          : this.isExternalLoad,
       id: data.id.present ? data.id.value : this.id,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       planExerciseId: data.planExerciseId.present
@@ -4173,6 +4639,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   @override
   String toString() {
     return (StringBuffer('SessionExercise(')
+          ..write('skipped: $skipped, ')
+          ..write('isExternalLoad: $isExternalLoad, ')
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('planExerciseId: $planExerciseId, ')
@@ -4192,6 +4660,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
 
   @override
   int get hashCode => Object.hash(
+    skipped,
+    isExternalLoad,
     id,
     sessionId,
     planExerciseId,
@@ -4210,6 +4680,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SessionExercise &&
+          other.skipped == this.skipped &&
+          other.isExternalLoad == this.isExternalLoad &&
           other.id == this.id &&
           other.sessionId == this.sessionId &&
           other.planExerciseId == this.planExerciseId &&
@@ -4226,6 +4698,8 @@ class SessionExercise extends DataClass implements Insertable<SessionExercise> {
 }
 
 class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
+  final Value<bool> skipped;
+  final Value<bool> isExternalLoad;
   final Value<String> id;
   final Value<String> sessionId;
   final Value<String?> planExerciseId;
@@ -4241,6 +4715,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
   final Value<int> revision;
   final Value<int> rowid;
   const SessionExercisesCompanion({
+    this.skipped = const Value.absent(),
+    this.isExternalLoad = const Value.absent(),
     this.id = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.planExerciseId = const Value.absent(),
@@ -4257,6 +4733,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
     this.rowid = const Value.absent(),
   });
   SessionExercisesCompanion.insert({
+    this.skipped = const Value.absent(),
+    this.isExternalLoad = const Value.absent(),
     required String id,
     required String sessionId,
     this.planExerciseId = const Value.absent(),
@@ -4283,6 +4761,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
        progressionIncrementKg = Value(progressionIncrementKg),
        createdAt = Value(createdAt);
   static Insertable<SessionExercise> custom({
+    Expression<bool>? skipped,
+    Expression<bool>? isExternalLoad,
     Expression<String>? id,
     Expression<String>? sessionId,
     Expression<String>? planExerciseId,
@@ -4299,6 +4779,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (skipped != null) 'skipped': skipped,
+      if (isExternalLoad != null) 'is_external_load': isExternalLoad,
       if (id != null) 'id': id,
       if (sessionId != null) 'session_id': sessionId,
       if (planExerciseId != null) 'plan_exercise_id': planExerciseId,
@@ -4318,6 +4800,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
   }
 
   SessionExercisesCompanion copyWith({
+    Value<bool>? skipped,
+    Value<bool>? isExternalLoad,
     Value<String>? id,
     Value<String>? sessionId,
     Value<String?>? planExerciseId,
@@ -4334,6 +4818,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
     Value<int>? rowid,
   }) {
     return SessionExercisesCompanion(
+      skipped: skipped ?? this.skipped,
+      isExternalLoad: isExternalLoad ?? this.isExternalLoad,
       id: id ?? this.id,
       sessionId: sessionId ?? this.sessionId,
       planExerciseId: planExerciseId ?? this.planExerciseId,
@@ -4355,6 +4841,12 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (skipped.present) {
+      map['skipped'] = Variable<bool>(skipped.value);
+    }
+    if (isExternalLoad.present) {
+      map['is_external_load'] = Variable<bool>(isExternalLoad.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -4405,6 +4897,8 @@ class SessionExercisesCompanion extends UpdateCompanion<SessionExercise> {
   @override
   String toString() {
     return (StringBuffer('SessionExercisesCompanion(')
+          ..write('skipped: $skipped, ')
+          ..write('isExternalLoad: $isExternalLoad, ')
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('planExerciseId: $planExerciseId, ')
@@ -4430,6 +4924,47 @@ class $WorkoutSetLogsTable extends WorkoutSetLogs
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $WorkoutSetLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _rirMeta = const VerificationMeta('rir');
+  @override
+  late final GeneratedColumn<double> rir = GeneratedColumn<double>(
+    'rir',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _durationSecondsMeta = const VerificationMeta(
+    'durationSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> durationSeconds = GeneratedColumn<int>(
+    'duration_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _distanceMetersMeta = const VerificationMeta(
+    'distanceMeters',
+  );
+  @override
+  late final GeneratedColumn<double> distanceMeters = GeneratedColumn<double>(
+    'distance_meters',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -4606,6 +5141,10 @@ class $WorkoutSetLogsTable extends WorkoutSetLogs
   );
   @override
   List<GeneratedColumn> get $columns => [
+    rir,
+    durationSeconds,
+    distanceMeters,
+    notes,
     id,
     sessionId,
     sessionExerciseId,
@@ -4634,6 +5173,36 @@ class $WorkoutSetLogsTable extends WorkoutSetLogs
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('rir')) {
+      context.handle(
+        _rirMeta,
+        rir.isAcceptableOrUnknown(data['rir']!, _rirMeta),
+      );
+    }
+    if (data.containsKey('duration_seconds')) {
+      context.handle(
+        _durationSecondsMeta,
+        durationSeconds.isAcceptableOrUnknown(
+          data['duration_seconds']!,
+          _durationSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('distance_meters')) {
+      context.handle(
+        _distanceMetersMeta,
+        distanceMeters.isAcceptableOrUnknown(
+          data['distance_meters']!,
+          _distanceMetersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -4776,6 +5345,22 @@ class $WorkoutSetLogsTable extends WorkoutSetLogs
   WorkoutSetLog map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return WorkoutSetLog(
+      rir: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rir'],
+      ),
+      durationSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_seconds'],
+      ),
+      distanceMeters: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}distance_meters'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -4846,6 +5431,10 @@ class $WorkoutSetLogsTable extends WorkoutSetLogs
 }
 
 class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
+  final double? rir;
+  final int? durationSeconds;
+  final double? distanceMeters;
+  final String notes;
   final String id;
   final String sessionId;
   final String sessionExerciseId;
@@ -4862,6 +5451,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   final DateTime? deletedAt;
   final int revision;
   const WorkoutSetLog({
+    this.rir,
+    this.durationSeconds,
+    this.distanceMeters,
+    required this.notes,
     required this.id,
     required this.sessionId,
     required this.sessionExerciseId,
@@ -4881,6 +5474,16 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || rir != null) {
+      map['rir'] = Variable<double>(rir);
+    }
+    if (!nullToAbsent || durationSeconds != null) {
+      map['duration_seconds'] = Variable<int>(durationSeconds);
+    }
+    if (!nullToAbsent || distanceMeters != null) {
+      map['distance_meters'] = Variable<double>(distanceMeters);
+    }
+    map['notes'] = Variable<String>(notes);
     map['id'] = Variable<String>(id);
     map['session_id'] = Variable<String>(sessionId);
     map['session_exercise_id'] = Variable<String>(sessionExerciseId);
@@ -4905,6 +5508,14 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
 
   WorkoutSetLogsCompanion toCompanion(bool nullToAbsent) {
     return WorkoutSetLogsCompanion(
+      rir: rir == null && nullToAbsent ? const Value.absent() : Value(rir),
+      durationSeconds: durationSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(durationSeconds),
+      distanceMeters: distanceMeters == null && nullToAbsent
+          ? const Value.absent()
+          : Value(distanceMeters),
+      notes: Value(notes),
       id: Value(id),
       sessionId: Value(sessionId),
       sessionExerciseId: Value(sessionExerciseId),
@@ -4931,6 +5542,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WorkoutSetLog(
+      rir: serializer.fromJson<double?>(json['rir']),
+      durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
+      distanceMeters: serializer.fromJson<double?>(json['distanceMeters']),
+      notes: serializer.fromJson<String>(json['notes']),
       id: serializer.fromJson<String>(json['id']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       sessionExerciseId: serializer.fromJson<String>(json['sessionExerciseId']),
@@ -4952,6 +5567,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'rir': serializer.toJson<double?>(rir),
+      'durationSeconds': serializer.toJson<int?>(durationSeconds),
+      'distanceMeters': serializer.toJson<double?>(distanceMeters),
+      'notes': serializer.toJson<String>(notes),
       'id': serializer.toJson<String>(id),
       'sessionId': serializer.toJson<String>(sessionId),
       'sessionExerciseId': serializer.toJson<String>(sessionExerciseId),
@@ -4971,6 +5590,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   }
 
   WorkoutSetLog copyWith({
+    Value<double?> rir = const Value.absent(),
+    Value<int?> durationSeconds = const Value.absent(),
+    Value<double?> distanceMeters = const Value.absent(),
+    String? notes,
     String? id,
     String? sessionId,
     String? sessionExerciseId,
@@ -4987,6 +5610,14 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
     Value<DateTime?> deletedAt = const Value.absent(),
     int? revision,
   }) => WorkoutSetLog(
+    rir: rir.present ? rir.value : this.rir,
+    durationSeconds: durationSeconds.present
+        ? durationSeconds.value
+        : this.durationSeconds,
+    distanceMeters: distanceMeters.present
+        ? distanceMeters.value
+        : this.distanceMeters,
+    notes: notes ?? this.notes,
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
     sessionExerciseId: sessionExerciseId ?? this.sessionExerciseId,
@@ -5005,6 +5636,14 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   );
   WorkoutSetLog copyWithCompanion(WorkoutSetLogsCompanion data) {
     return WorkoutSetLog(
+      rir: data.rir.present ? data.rir.value : this.rir,
+      durationSeconds: data.durationSeconds.present
+          ? data.durationSeconds.value
+          : this.durationSeconds,
+      distanceMeters: data.distanceMeters.present
+          ? data.distanceMeters.value
+          : this.distanceMeters,
+      notes: data.notes.present ? data.notes.value : this.notes,
       id: data.id.present ? data.id.value : this.id,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       sessionExerciseId: data.sessionExerciseId.present
@@ -5042,6 +5681,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   @override
   String toString() {
     return (StringBuffer('WorkoutSetLog(')
+          ..write('rir: $rir, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('notes: $notes, ')
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('sessionExerciseId: $sessionExerciseId, ')
@@ -5063,6 +5706,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
 
   @override
   int get hashCode => Object.hash(
+    rir,
+    durationSeconds,
+    distanceMeters,
+    notes,
     id,
     sessionId,
     sessionExerciseId,
@@ -5083,6 +5730,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WorkoutSetLog &&
+          other.rir == this.rir &&
+          other.durationSeconds == this.durationSeconds &&
+          other.distanceMeters == this.distanceMeters &&
+          other.notes == this.notes &&
           other.id == this.id &&
           other.sessionId == this.sessionId &&
           other.sessionExerciseId == this.sessionExerciseId &&
@@ -5101,6 +5752,10 @@ class WorkoutSetLog extends DataClass implements Insertable<WorkoutSetLog> {
 }
 
 class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
+  final Value<double?> rir;
+  final Value<int?> durationSeconds;
+  final Value<double?> distanceMeters;
+  final Value<String> notes;
   final Value<String> id;
   final Value<String> sessionId;
   final Value<String> sessionExerciseId;
@@ -5118,6 +5773,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
   final Value<int> revision;
   final Value<int> rowid;
   const WorkoutSetLogsCompanion({
+    this.rir = const Value.absent(),
+    this.durationSeconds = const Value.absent(),
+    this.distanceMeters = const Value.absent(),
+    this.notes = const Value.absent(),
     this.id = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.sessionExerciseId = const Value.absent(),
@@ -5136,6 +5795,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
     this.rowid = const Value.absent(),
   });
   WorkoutSetLogsCompanion.insert({
+    this.rir = const Value.absent(),
+    this.durationSeconds = const Value.absent(),
+    this.distanceMeters = const Value.absent(),
+    this.notes = const Value.absent(),
     required String id,
     required String sessionId,
     required String sessionExerciseId,
@@ -5165,6 +5828,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
        completedAt = Value(completedAt),
        clientUpdatedAt = Value(clientUpdatedAt);
   static Insertable<WorkoutSetLog> custom({
+    Expression<double>? rir,
+    Expression<int>? durationSeconds,
+    Expression<double>? distanceMeters,
+    Expression<String>? notes,
     Expression<String>? id,
     Expression<String>? sessionId,
     Expression<String>? sessionExerciseId,
@@ -5183,6 +5850,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (rir != null) 'rir': rir,
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (distanceMeters != null) 'distance_meters': distanceMeters,
+      if (notes != null) 'notes': notes,
       if (id != null) 'id': id,
       if (sessionId != null) 'session_id': sessionId,
       if (sessionExerciseId != null) 'session_exercise_id': sessionExerciseId,
@@ -5203,6 +5874,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
   }
 
   WorkoutSetLogsCompanion copyWith({
+    Value<double?>? rir,
+    Value<int?>? durationSeconds,
+    Value<double?>? distanceMeters,
+    Value<String>? notes,
     Value<String>? id,
     Value<String>? sessionId,
     Value<String>? sessionExerciseId,
@@ -5221,6 +5896,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
     Value<int>? rowid,
   }) {
     return WorkoutSetLogsCompanion(
+      rir: rir ?? this.rir,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      distanceMeters: distanceMeters ?? this.distanceMeters,
+      notes: notes ?? this.notes,
       id: id ?? this.id,
       sessionId: sessionId ?? this.sessionId,
       sessionExerciseId: sessionExerciseId ?? this.sessionExerciseId,
@@ -5243,6 +5922,18 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (rir.present) {
+      map['rir'] = Variable<double>(rir.value);
+    }
+    if (durationSeconds.present) {
+      map['duration_seconds'] = Variable<int>(durationSeconds.value);
+    }
+    if (distanceMeters.present) {
+      map['distance_meters'] = Variable<double>(distanceMeters.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -5297,6 +5988,10 @@ class WorkoutSetLogsCompanion extends UpdateCompanion<WorkoutSetLog> {
   @override
   String toString() {
     return (StringBuffer('WorkoutSetLogsCompanion(')
+          ..write('rir: $rir, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('notes: $notes, ')
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('sessionExerciseId: $sessionExerciseId, ')
@@ -5324,6 +6019,15 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $SyncOutboxEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _operationIdMeta = const VerificationMeta(
     'operationId',
   );
@@ -5471,6 +6175,7 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   );
   @override
   List<GeneratedColumn> get $columns => [
+    userId,
     operationId,
     entityType,
     entityId,
@@ -5497,6 +6202,12 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
     if (data.containsKey('operation_id')) {
       context.handle(
         _operationIdMeta,
@@ -5622,6 +6333,10 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   SyncOutboxEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SyncOutboxEntry(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
       operationId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}operation_id'],
@@ -5684,6 +6399,7 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
 }
 
 class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
+  final String? userId;
   final String operationId;
   final String entityType;
   final String entityId;
@@ -5698,6 +6414,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   final DateTime createdAt;
   final DateTime updatedAt;
   const SyncOutboxEntry({
+    this.userId,
     required this.operationId,
     required this.entityType,
     required this.entityId,
@@ -5715,6 +6432,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
     map['operation_id'] = Variable<String>(operationId);
     map['entity_type'] = Variable<String>(entityType);
     map['entity_id'] = Variable<String>(entityId);
@@ -5739,6 +6459,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 
   SyncOutboxEntriesCompanion toCompanion(bool nullToAbsent) {
     return SyncOutboxEntriesCompanion(
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
       operationId: Value(operationId),
       entityType: Value(entityType),
       entityId: Value(entityId),
@@ -5767,6 +6490,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SyncOutboxEntry(
+      userId: serializer.fromJson<String?>(json['userId']),
       operationId: serializer.fromJson<String>(json['operationId']),
       entityType: serializer.fromJson<String>(json['entityType']),
       entityId: serializer.fromJson<String>(json['entityId']),
@@ -5786,6 +6510,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<String?>(userId),
       'operationId': serializer.toJson<String>(operationId),
       'entityType': serializer.toJson<String>(entityType),
       'entityId': serializer.toJson<String>(entityId),
@@ -5803,6 +6528,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   }
 
   SyncOutboxEntry copyWith({
+    Value<String?> userId = const Value.absent(),
     String? operationId,
     String? entityType,
     String? entityId,
@@ -5817,6 +6543,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => SyncOutboxEntry(
+    userId: userId.present ? userId.value : this.userId,
     operationId: operationId ?? this.operationId,
     entityType: entityType ?? this.entityType,
     entityId: entityId ?? this.entityId,
@@ -5837,6 +6564,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   );
   SyncOutboxEntry copyWithCompanion(SyncOutboxEntriesCompanion data) {
     return SyncOutboxEntry(
+      userId: data.userId.present ? data.userId.value : this.userId,
       operationId: data.operationId.present
           ? data.operationId.value
           : this.operationId,
@@ -5872,6 +6600,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   @override
   String toString() {
     return (StringBuffer('SyncOutboxEntry(')
+          ..write('userId: $userId, ')
           ..write('operationId: $operationId, ')
           ..write('entityType: $entityType, ')
           ..write('entityId: $entityId, ')
@@ -5891,6 +6620,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 
   @override
   int get hashCode => Object.hash(
+    userId,
     operationId,
     entityType,
     entityId,
@@ -5909,6 +6639,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncOutboxEntry &&
+          other.userId == this.userId &&
           other.operationId == this.operationId &&
           other.entityType == this.entityType &&
           other.entityId == this.entityId &&
@@ -5925,6 +6656,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 }
 
 class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
+  final Value<String?> userId;
   final Value<String> operationId;
   final Value<String> entityType;
   final Value<String> entityId;
@@ -5940,6 +6672,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const SyncOutboxEntriesCompanion({
+    this.userId = const Value.absent(),
     this.operationId = const Value.absent(),
     this.entityType = const Value.absent(),
     this.entityId = const Value.absent(),
@@ -5956,6 +6689,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     this.rowid = const Value.absent(),
   });
   SyncOutboxEntriesCompanion.insert({
+    this.userId = const Value.absent(),
     required String operationId,
     required String entityType,
     required String entityId,
@@ -5979,6 +6713,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<SyncOutboxEntry> custom({
+    Expression<String>? userId,
     Expression<String>? operationId,
     Expression<String>? entityType,
     Expression<String>? entityId,
@@ -5995,6 +6730,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (operationId != null) 'operation_id': operationId,
       if (entityType != null) 'entity_type': entityType,
       if (entityId != null) 'entity_id': entityId,
@@ -6013,6 +6749,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   }
 
   SyncOutboxEntriesCompanion copyWith({
+    Value<String?>? userId,
     Value<String>? operationId,
     Value<String>? entityType,
     Value<String>? entityId,
@@ -6029,6 +6766,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     Value<int>? rowid,
   }) {
     return SyncOutboxEntriesCompanion(
+      userId: userId ?? this.userId,
       operationId: operationId ?? this.operationId,
       entityType: entityType ?? this.entityType,
       entityId: entityId ?? this.entityId,
@@ -6049,6 +6787,9 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
     if (operationId.present) {
       map['operation_id'] = Variable<String>(operationId.value);
     }
@@ -6097,6 +6838,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   @override
   String toString() {
     return (StringBuffer('SyncOutboxEntriesCompanion(')
+          ..write('userId: $userId, ')
           ..write('operationId: $operationId, ')
           ..write('entityType: $entityType, ')
           ..write('entityId: $entityId, ')
@@ -6651,6 +7393,572 @@ class LocalOnboardingDraftsCompanion
   }
 }
 
+class $UserDocumentsTable extends UserDocuments
+    with TableInfo<$UserDocumentsTable, UserDocument> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UserDocumentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadJsonMeta = const VerificationMeta(
+    'payloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+    'payload_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _syncedRevisionMeta = const VerificationMeta(
+    'syncedRevision',
+  );
+  @override
+  late final GeneratedColumn<int> syncedRevision = GeneratedColumn<int>(
+    'synced_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _remoteRevisionMeta = const VerificationMeta(
+    'remoteRevision',
+  );
+  @override
+  late final GeneratedColumn<int> remoteRevision = GeneratedColumn<int>(
+    'remote_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    kind,
+    id,
+    payloadJson,
+    revision,
+    syncedRevision,
+    remoteRevision,
+    deleted,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_documents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UserDocument> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+        _payloadJsonMeta,
+        payloadJson.isAcceptableOrUnknown(
+          data['payload_json']!,
+          _payloadJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('synced_revision')) {
+      context.handle(
+        _syncedRevisionMeta,
+        syncedRevision.isAcceptableOrUnknown(
+          data['synced_revision']!,
+          _syncedRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_revision')) {
+      context.handle(
+        _remoteRevisionMeta,
+        remoteRevision.isAcceptableOrUnknown(
+          data['remote_revision']!,
+          _remoteRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, kind, id};
+  @override
+  UserDocument map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserDocument(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      payloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload_json'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      syncedRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}synced_revision'],
+      )!,
+      remoteRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_revision'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $UserDocumentsTable createAlias(String alias) {
+    return $UserDocumentsTable(attachedDatabase, alias);
+  }
+}
+
+class UserDocument extends DataClass implements Insertable<UserDocument> {
+  final String userId;
+  final String kind;
+  final String id;
+  final String payloadJson;
+  final int revision;
+  final int syncedRevision;
+  final int remoteRevision;
+  final bool deleted;
+  final DateTime updatedAt;
+  const UserDocument({
+    required this.userId,
+    required this.kind,
+    required this.id,
+    required this.payloadJson,
+    required this.revision,
+    required this.syncedRevision,
+    required this.remoteRevision,
+    required this.deleted,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['kind'] = Variable<String>(kind);
+    map['id'] = Variable<String>(id);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['revision'] = Variable<int>(revision);
+    map['synced_revision'] = Variable<int>(syncedRevision);
+    map['remote_revision'] = Variable<int>(remoteRevision);
+    map['deleted'] = Variable<bool>(deleted);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  UserDocumentsCompanion toCompanion(bool nullToAbsent) {
+    return UserDocumentsCompanion(
+      userId: Value(userId),
+      kind: Value(kind),
+      id: Value(id),
+      payloadJson: Value(payloadJson),
+      revision: Value(revision),
+      syncedRevision: Value(syncedRevision),
+      remoteRevision: Value(remoteRevision),
+      deleted: Value(deleted),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory UserDocument.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserDocument(
+      userId: serializer.fromJson<String>(json['userId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      revision: serializer.fromJson<int>(json['revision']),
+      syncedRevision: serializer.fromJson<int>(json['syncedRevision']),
+      remoteRevision: serializer.fromJson<int>(json['remoteRevision']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'kind': serializer.toJson<String>(kind),
+      'id': serializer.toJson<String>(id),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'revision': serializer.toJson<int>(revision),
+      'syncedRevision': serializer.toJson<int>(syncedRevision),
+      'remoteRevision': serializer.toJson<int>(remoteRevision),
+      'deleted': serializer.toJson<bool>(deleted),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  UserDocument copyWith({
+    String? userId,
+    String? kind,
+    String? id,
+    String? payloadJson,
+    int? revision,
+    int? syncedRevision,
+    int? remoteRevision,
+    bool? deleted,
+    DateTime? updatedAt,
+  }) => UserDocument(
+    userId: userId ?? this.userId,
+    kind: kind ?? this.kind,
+    id: id ?? this.id,
+    payloadJson: payloadJson ?? this.payloadJson,
+    revision: revision ?? this.revision,
+    syncedRevision: syncedRevision ?? this.syncedRevision,
+    remoteRevision: remoteRevision ?? this.remoteRevision,
+    deleted: deleted ?? this.deleted,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  UserDocument copyWithCompanion(UserDocumentsCompanion data) {
+    return UserDocument(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      payloadJson: data.payloadJson.present
+          ? data.payloadJson.value
+          : this.payloadJson,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      syncedRevision: data.syncedRevision.present
+          ? data.syncedRevision.value
+          : this.syncedRevision,
+      remoteRevision: data.remoteRevision.present
+          ? data.remoteRevision.value
+          : this.remoteRevision,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserDocument(')
+          ..write('userId: $userId, ')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('revision: $revision, ')
+          ..write('syncedRevision: $syncedRevision, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('deleted: $deleted, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    userId,
+    kind,
+    id,
+    payloadJson,
+    revision,
+    syncedRevision,
+    remoteRevision,
+    deleted,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserDocument &&
+          other.userId == this.userId &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.payloadJson == this.payloadJson &&
+          other.revision == this.revision &&
+          other.syncedRevision == this.syncedRevision &&
+          other.remoteRevision == this.remoteRevision &&
+          other.deleted == this.deleted &&
+          other.updatedAt == this.updatedAt);
+}
+
+class UserDocumentsCompanion extends UpdateCompanion<UserDocument> {
+  final Value<String> userId;
+  final Value<String> kind;
+  final Value<String> id;
+  final Value<String> payloadJson;
+  final Value<int> revision;
+  final Value<int> syncedRevision;
+  final Value<int> remoteRevision;
+  final Value<bool> deleted;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const UserDocumentsCompanion({
+    this.userId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.syncedRevision = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserDocumentsCompanion.insert({
+    required String userId,
+    required String kind,
+    required String id,
+    required String payloadJson,
+    this.revision = const Value.absent(),
+    this.syncedRevision = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.deleted = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       kind = Value(kind),
+       id = Value(id),
+       payloadJson = Value(payloadJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<UserDocument> custom({
+    Expression<String>? userId,
+    Expression<String>? kind,
+    Expression<String>? id,
+    Expression<String>? payloadJson,
+    Expression<int>? revision,
+    Expression<int>? syncedRevision,
+    Expression<int>? remoteRevision,
+    Expression<bool>? deleted,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (revision != null) 'revision': revision,
+      if (syncedRevision != null) 'synced_revision': syncedRevision,
+      if (remoteRevision != null) 'remote_revision': remoteRevision,
+      if (deleted != null) 'deleted': deleted,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserDocumentsCompanion copyWith({
+    Value<String>? userId,
+    Value<String>? kind,
+    Value<String>? id,
+    Value<String>? payloadJson,
+    Value<int>? revision,
+    Value<int>? syncedRevision,
+    Value<int>? remoteRevision,
+    Value<bool>? deleted,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return UserDocumentsCompanion(
+      userId: userId ?? this.userId,
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      payloadJson: payloadJson ?? this.payloadJson,
+      revision: revision ?? this.revision,
+      syncedRevision: syncedRevision ?? this.syncedRevision,
+      remoteRevision: remoteRevision ?? this.remoteRevision,
+      deleted: deleted ?? this.deleted,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (syncedRevision.present) {
+      map['synced_revision'] = Variable<int>(syncedRevision.value);
+    }
+    if (remoteRevision.present) {
+      map['remote_revision'] = Variable<int>(remoteRevision.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserDocumentsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('revision: $revision, ')
+          ..write('syncedRevision: $syncedRevision, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('deleted: $deleted, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6674,6 +7982,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SyncOutboxEntriesTable(this);
   late final $LocalOnboardingDraftsTable localOnboardingDrafts =
       $LocalOnboardingDraftsTable(this);
+  late final $UserDocumentsTable userDocuments = $UserDocumentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6689,6 +7998,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSetLogs,
     syncOutboxEntries,
     localOnboardingDrafts,
+    userDocuments,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7954,6 +9264,7 @@ typedef $$ExerciseDefinitionsTableProcessedTableManager =
     >;
 typedef $$WorkoutPlansTableCreateCompanionBuilder =
     WorkoutPlansCompanion Function({
+      Value<String?> userId,
       required String id,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -7962,6 +9273,7 @@ typedef $$WorkoutPlansTableCreateCompanionBuilder =
     });
 typedef $$WorkoutPlansTableUpdateCompanionBuilder =
     WorkoutPlansCompanion Function({
+      Value<String?> userId,
       Value<String> id,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -8007,6 +9319,11 @@ class $$WorkoutPlansTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -8062,6 +9379,11 @@ class $$WorkoutPlansTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -8092,6 +9414,9 @@ class $$WorkoutPlansTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -8159,12 +9484,14 @@ class $$WorkoutPlansTableTableManager
               $$WorkoutPlansTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutPlansCompanion(
+                userId: userId,
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -8173,12 +9500,14 @@ class $$WorkoutPlansTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
                 required String id,
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutPlansCompanion.insert(
+                userId: userId,
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -9670,6 +10999,13 @@ typedef $$WorkoutPlanExercisesTableProcessedTableManager =
     >;
 typedef $$WorkoutSessionsTableCreateCompanionBuilder =
     WorkoutSessionsCompanion Function({
+      Value<String?> userId,
+      Value<String> name,
+      Value<String> notes,
+      Value<DateTime?> pausedAt,
+      Value<int> pausedSeconds,
+      Value<int?> pausedRestSeconds,
+      Value<DateTime?> deletedAt,
       required String id,
       Value<String?> planVersionId,
       required String status,
@@ -9687,6 +11023,13 @@ typedef $$WorkoutSessionsTableCreateCompanionBuilder =
     });
 typedef $$WorkoutSessionsTableUpdateCompanionBuilder =
     WorkoutSessionsCompanion Function({
+      Value<String?> userId,
+      Value<String> name,
+      Value<String> notes,
+      Value<DateTime?> pausedAt,
+      Value<int> pausedSeconds,
+      Value<int?> pausedRestSeconds,
+      Value<DateTime?> deletedAt,
       Value<String> id,
       Value<String?> planVersionId,
       Value<String> status,
@@ -9779,6 +11122,41 @@ class $$WorkoutSessionsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pausedAt => $composableBuilder(
+    column: $table.pausedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pausedSeconds => $composableBuilder(
+    column: $table.pausedSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pausedRestSeconds => $composableBuilder(
+    column: $table.pausedRestSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -9922,6 +11300,41 @@ class $$WorkoutSessionsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pausedAt => $composableBuilder(
+    column: $table.pausedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pausedSeconds => $composableBuilder(
+    column: $table.pausedSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pausedRestSeconds => $composableBuilder(
+    column: $table.pausedRestSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -10016,6 +11429,31 @@ class $$WorkoutSessionsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pausedAt =>
+      $composableBuilder(column: $table.pausedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get pausedSeconds => $composableBuilder(
+    column: $table.pausedSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pausedRestSeconds => $composableBuilder(
+    column: $table.pausedRestSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -10177,6 +11615,13 @@ class $$WorkoutSessionsTableTableManager
               $$WorkoutSessionsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> notes = const Value.absent(),
+                Value<DateTime?> pausedAt = const Value.absent(),
+                Value<int> pausedSeconds = const Value.absent(),
+                Value<int?> pausedRestSeconds = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String?> planVersionId = const Value.absent(),
                 Value<String> status = const Value.absent(),
@@ -10192,6 +11637,13 @@ class $$WorkoutSessionsTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSessionsCompanion(
+                userId: userId,
+                name: name,
+                notes: notes,
+                pausedAt: pausedAt,
+                pausedSeconds: pausedSeconds,
+                pausedRestSeconds: pausedRestSeconds,
+                deletedAt: deletedAt,
                 id: id,
                 planVersionId: planVersionId,
                 status: status,
@@ -10209,6 +11661,13 @@ class $$WorkoutSessionsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> notes = const Value.absent(),
+                Value<DateTime?> pausedAt = const Value.absent(),
+                Value<int> pausedSeconds = const Value.absent(),
+                Value<int?> pausedRestSeconds = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 required String id,
                 Value<String?> planVersionId = const Value.absent(),
                 required String status,
@@ -10224,6 +11683,13 @@ class $$WorkoutSessionsTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSessionsCompanion.insert(
+                userId: userId,
+                name: name,
+                notes: notes,
+                pausedAt: pausedAt,
+                pausedSeconds: pausedSeconds,
+                pausedRestSeconds: pausedRestSeconds,
+                deletedAt: deletedAt,
                 id: id,
                 planVersionId: planVersionId,
                 status: status,
@@ -10361,6 +11827,8 @@ typedef $$WorkoutSessionsTableProcessedTableManager =
     >;
 typedef $$SessionExercisesTableCreateCompanionBuilder =
     SessionExercisesCompanion Function({
+      Value<bool> skipped,
+      Value<bool> isExternalLoad,
       required String id,
       required String sessionId,
       Value<String?> planExerciseId,
@@ -10378,6 +11846,8 @@ typedef $$SessionExercisesTableCreateCompanionBuilder =
     });
 typedef $$SessionExercisesTableUpdateCompanionBuilder =
     SessionExercisesCompanion Function({
+      Value<bool> skipped,
+      Value<bool> isExternalLoad,
       Value<String> id,
       Value<String> sessionId,
       Value<String?> planExerciseId,
@@ -10488,6 +11958,16 @@ class $$SessionExercisesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<bool> get skipped => $composableBuilder(
+    column: $table.skipped,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isExternalLoad => $composableBuilder(
+    column: $table.isExternalLoad,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -10643,6 +12123,16 @@ class $$SessionExercisesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<bool> get skipped => $composableBuilder(
+    column: $table.skipped,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isExternalLoad => $composableBuilder(
+    column: $table.isExternalLoad,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -10774,6 +12264,14 @@ class $$SessionExercisesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<bool> get skipped =>
+      $composableBuilder(column: $table.skipped, builder: (column) => column);
+
+  GeneratedColumn<bool> get isExternalLoad => $composableBuilder(
+    column: $table.isExternalLoad,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -10948,6 +12446,8 @@ class $$SessionExercisesTableTableManager
               $$SessionExercisesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<bool> skipped = const Value.absent(),
+                Value<bool> isExternalLoad = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<String?> planExerciseId = const Value.absent(),
@@ -10963,6 +12463,8 @@ class $$SessionExercisesTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionExercisesCompanion(
+                skipped: skipped,
+                isExternalLoad: isExternalLoad,
                 id: id,
                 sessionId: sessionId,
                 planExerciseId: planExerciseId,
@@ -10980,6 +12482,8 @@ class $$SessionExercisesTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<bool> skipped = const Value.absent(),
+                Value<bool> isExternalLoad = const Value.absent(),
                 required String id,
                 required String sessionId,
                 Value<String?> planExerciseId = const Value.absent(),
@@ -10995,6 +12499,8 @@ class $$SessionExercisesTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionExercisesCompanion.insert(
+                skipped: skipped,
+                isExternalLoad: isExternalLoad,
                 id: id,
                 sessionId: sessionId,
                 planExerciseId: planExerciseId,
@@ -11134,6 +12640,10 @@ typedef $$SessionExercisesTableProcessedTableManager =
     >;
 typedef $$WorkoutSetLogsTableCreateCompanionBuilder =
     WorkoutSetLogsCompanion Function({
+      Value<double?> rir,
+      Value<int?> durationSeconds,
+      Value<double?> distanceMeters,
+      Value<String> notes,
       required String id,
       required String sessionId,
       required String sessionExerciseId,
@@ -11153,6 +12663,10 @@ typedef $$WorkoutSetLogsTableCreateCompanionBuilder =
     });
 typedef $$WorkoutSetLogsTableUpdateCompanionBuilder =
     WorkoutSetLogsCompanion Function({
+      Value<double?> rir,
+      Value<int?> durationSeconds,
+      Value<double?> distanceMeters,
+      Value<String> notes,
       Value<String> id,
       Value<String> sessionId,
       Value<String> sessionExerciseId,
@@ -11246,6 +12760,26 @@ class $$WorkoutSetLogsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<double> get rir => $composableBuilder(
+    column: $table.rir,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationSeconds => $composableBuilder(
+    column: $table.durationSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -11386,6 +12920,26 @@ class $$WorkoutSetLogsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<double> get rir => $composableBuilder(
+    column: $table.rir,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationSeconds => $composableBuilder(
+    column: $table.durationSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -11526,6 +13080,22 @@ class $$WorkoutSetLogsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<double> get rir =>
+      $composableBuilder(column: $table.rir, builder: (column) => column);
+
+  GeneratedColumn<int> get durationSeconds => $composableBuilder(
+    column: $table.durationSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -11679,6 +13249,10 @@ class $$WorkoutSetLogsTableTableManager
               $$WorkoutSetLogsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<double?> rir = const Value.absent(),
+                Value<int?> durationSeconds = const Value.absent(),
+                Value<double?> distanceMeters = const Value.absent(),
+                Value<String> notes = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<String> sessionExerciseId = const Value.absent(),
@@ -11696,6 +13270,10 @@ class $$WorkoutSetLogsTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetLogsCompanion(
+                rir: rir,
+                durationSeconds: durationSeconds,
+                distanceMeters: distanceMeters,
+                notes: notes,
                 id: id,
                 sessionId: sessionId,
                 sessionExerciseId: sessionExerciseId,
@@ -11715,6 +13293,10 @@ class $$WorkoutSetLogsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<double?> rir = const Value.absent(),
+                Value<int?> durationSeconds = const Value.absent(),
+                Value<double?> distanceMeters = const Value.absent(),
+                Value<String> notes = const Value.absent(),
                 required String id,
                 required String sessionId,
                 required String sessionExerciseId,
@@ -11732,6 +13314,10 @@ class $$WorkoutSetLogsTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetLogsCompanion.insert(
+                rir: rir,
+                durationSeconds: durationSeconds,
+                distanceMeters: distanceMeters,
+                notes: notes,
                 id: id,
                 sessionId: sessionId,
                 sessionExerciseId: sessionExerciseId,
@@ -11847,6 +13433,7 @@ typedef $$WorkoutSetLogsTableProcessedTableManager =
     >;
 typedef $$SyncOutboxEntriesTableCreateCompanionBuilder =
     SyncOutboxEntriesCompanion Function({
+      Value<String?> userId,
       required String operationId,
       required String entityType,
       required String entityId,
@@ -11864,6 +13451,7 @@ typedef $$SyncOutboxEntriesTableCreateCompanionBuilder =
     });
 typedef $$SyncOutboxEntriesTableUpdateCompanionBuilder =
     SyncOutboxEntriesCompanion Function({
+      Value<String?> userId,
       Value<String> operationId,
       Value<String> entityType,
       Value<String> entityId,
@@ -11889,6 +13477,11 @@ class $$SyncOutboxEntriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get operationId => $composableBuilder(
     column: $table.operationId,
     builder: (column) => ColumnFilters(column),
@@ -11964,6 +13557,11 @@ class $$SyncOutboxEntriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get operationId => $composableBuilder(
     column: $table.operationId,
     builder: (column) => ColumnOrderings(column),
@@ -12039,6 +13637,9 @@ class $$SyncOutboxEntriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
   GeneratedColumn<String> get operationId => $composableBuilder(
     column: $table.operationId,
     builder: (column) => column,
@@ -12135,6 +13736,7 @@ class $$SyncOutboxEntriesTableTableManager
               ),
           updateCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
                 Value<String> operationId = const Value.absent(),
                 Value<String> entityType = const Value.absent(),
                 Value<String> entityId = const Value.absent(),
@@ -12150,6 +13752,7 @@ class $$SyncOutboxEntriesTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxEntriesCompanion(
+                userId: userId,
                 operationId: operationId,
                 entityType: entityType,
                 entityId: entityId,
@@ -12167,6 +13770,7 @@ class $$SyncOutboxEntriesTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String?> userId = const Value.absent(),
                 required String operationId,
                 required String entityType,
                 required String entityId,
@@ -12182,6 +13786,7 @@ class $$SyncOutboxEntriesTableTableManager
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxEntriesCompanion.insert(
+                userId: userId,
                 operationId: operationId,
                 entityType: entityType,
                 entityId: entityId,
@@ -12529,6 +14134,297 @@ typedef $$LocalOnboardingDraftsTableProcessedTableManager =
       LocalOnboardingDraft,
       PrefetchHooks Function()
     >;
+typedef $$UserDocumentsTableCreateCompanionBuilder =
+    UserDocumentsCompanion Function({
+      required String userId,
+      required String kind,
+      required String id,
+      required String payloadJson,
+      Value<int> revision,
+      Value<int> syncedRevision,
+      Value<int> remoteRevision,
+      Value<bool> deleted,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$UserDocumentsTableUpdateCompanionBuilder =
+    UserDocumentsCompanion Function({
+      Value<String> userId,
+      Value<String> kind,
+      Value<String> id,
+      Value<String> payloadJson,
+      Value<int> revision,
+      Value<int> syncedRevision,
+      Value<int> remoteRevision,
+      Value<bool> deleted,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$UserDocumentsTableFilterComposer
+    extends Composer<_$AppDatabase, $UserDocumentsTable> {
+  $$UserDocumentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncedRevision => $composableBuilder(
+    column: $table.syncedRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UserDocumentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $UserDocumentsTable> {
+  $$UserDocumentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncedRevision => $composableBuilder(
+    column: $table.syncedRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UserDocumentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UserDocumentsTable> {
+  $$UserDocumentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<int> get syncedRevision => $composableBuilder(
+    column: $table.syncedRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$UserDocumentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $UserDocumentsTable,
+          UserDocument,
+          $$UserDocumentsTableFilterComposer,
+          $$UserDocumentsTableOrderingComposer,
+          $$UserDocumentsTableAnnotationComposer,
+          $$UserDocumentsTableCreateCompanionBuilder,
+          $$UserDocumentsTableUpdateCompanionBuilder,
+          (
+            UserDocument,
+            BaseReferences<_$AppDatabase, $UserDocumentsTable, UserDocument>,
+          ),
+          UserDocument,
+          PrefetchHooks Function()
+        > {
+  $$UserDocumentsTableTableManager(_$AppDatabase db, $UserDocumentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UserDocumentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UserDocumentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UserDocumentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> payloadJson = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<int> syncedRevision = const Value.absent(),
+                Value<int> remoteRevision = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UserDocumentsCompanion(
+                userId: userId,
+                kind: kind,
+                id: id,
+                payloadJson: payloadJson,
+                revision: revision,
+                syncedRevision: syncedRevision,
+                remoteRevision: remoteRevision,
+                deleted: deleted,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required String kind,
+                required String id,
+                required String payloadJson,
+                Value<int> revision = const Value.absent(),
+                Value<int> syncedRevision = const Value.absent(),
+                Value<int> remoteRevision = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => UserDocumentsCompanion.insert(
+                userId: userId,
+                kind: kind,
+                id: id,
+                payloadJson: payloadJson,
+                revision: revision,
+                syncedRevision: syncedRevision,
+                remoteRevision: remoteRevision,
+                deleted: deleted,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$UserDocumentsTable, UserDocument>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $UserDocumentsTable,
+                    UserDocument
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UserDocumentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $UserDocumentsTable,
+      UserDocument,
+      $$UserDocumentsTableFilterComposer,
+      $$UserDocumentsTableOrderingComposer,
+      $$UserDocumentsTableAnnotationComposer,
+      $$UserDocumentsTableCreateCompanionBuilder,
+      $$UserDocumentsTableUpdateCompanionBuilder,
+      (
+        UserDocument,
+        BaseReferences<_$AppDatabase, $UserDocumentsTable, UserDocument>,
+      ),
+      UserDocument,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12556,4 +14452,6 @@ class $AppDatabaseManager {
       $$SyncOutboxEntriesTableTableManager(_db, _db.syncOutboxEntries);
   $$LocalOnboardingDraftsTableTableManager get localOnboardingDrafts =>
       $$LocalOnboardingDraftsTableTableManager(_db, _db.localOnboardingDrafts);
+  $$UserDocumentsTableTableManager get userDocuments =>
+      $$UserDocumentsTableTableManager(_db, _db.userDocuments);
 }

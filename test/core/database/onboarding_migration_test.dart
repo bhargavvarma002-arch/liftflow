@@ -32,12 +32,21 @@ void main() {
       expect(
         (await database.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        3,
+        4,
       );
       for (final table in _preservedTables) {
         final rows = await database.customSelect('SELECT * FROM $table').get();
         expect(
-          rows.map((row) => row.data).toList(),
+          rows
+              .map(
+                (row) => Map.fromEntries(
+                  row.data.entries.where(
+                    (entry) =>
+                        originalRows[table]!.first.containsKey(entry.key),
+                  ),
+                ),
+              )
+              .toList(),
           originalRows[table],
           reason: 'Phase 3 must preserve every existing $table value',
         );
@@ -76,7 +85,19 @@ void main() {
       );
       for (final table in _preservedTables) {
         final rows = await reopened.customSelect('SELECT * FROM $table').get();
-        expect(rows.map((row) => row.data).toList(), originalRows[table]);
+        expect(
+          rows
+              .map(
+                (row) => Map.fromEntries(
+                  row.data.entries.where(
+                    (entry) =>
+                        originalRows[table]!.first.containsKey(entry.key),
+                  ),
+                ),
+              )
+              .toList(),
+          originalRows[table],
+        );
       }
     } finally {
       await reopened.close();

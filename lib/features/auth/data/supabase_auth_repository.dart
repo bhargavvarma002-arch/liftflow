@@ -1,7 +1,7 @@
 import 'package:liftflow/features/auth/domain/auth_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
-class SupabaseAuthRepository implements AuthRepository {
+class SupabaseAuthRepository implements SocialAuthRepository {
   SupabaseAuthRepository({
     required this.client,
     required this.redirectUrl,
@@ -73,6 +73,21 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() => _perform(() async {
     await _configuredClient.auth.signOut();
     _isPasswordRecovery = false;
+  });
+
+  @override
+  Future<void> signInWithGoogle() => _perform(() async {
+    final launched = await _configuredClient.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: redirectUrl,
+      scopes: 'openid email profile',
+      queryParams: const {'prompt': 'select_account'},
+    );
+    if (!launched) {
+      throw const AuthFailure('Could not open Google sign-in. Please try again.');
+    }
+    // Launching a browser does not authenticate. The SDK verifies the PKCE
+    // callback and emits a session before routing grants account access.
   });
 
   @override

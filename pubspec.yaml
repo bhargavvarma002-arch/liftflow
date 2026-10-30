@@ -40,6 +40,13 @@ dependencies:
   supabase_flutter: ^2.18.3
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
+  purchases_flutter: ^11.0.0
+  share_plus: ^13.3.1
+  flutter_local_notifications: ^22.3.3
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  path_provider: ^2.1.6
+  gal: ^2.3.3
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +74,7 @@ flutter:
 
   assets:
     - third_party/licenses/roboto.txt
+    - assets/images/google_g.png
 
   fonts:
     - family: Roboto

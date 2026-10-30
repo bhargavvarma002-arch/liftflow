@@ -23,6 +23,12 @@ abstract interface class AuthRepository {
   Future<void> signInWithApple();
 }
 
+/// Social account access used by the initial release. Legacy password methods
+/// remain available to controlled migration tooling, never to the initial UI.
+abstract interface class SocialAuthRepository implements AuthRepository {
+  Future<void> signInWithGoogle();
+}
+
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
 
@@ -32,7 +38,7 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
-class UnconfiguredAuthRepository implements AuthRepository {
+class UnconfiguredAuthRepository implements SocialAuthRepository {
   const UnconfiguredAuthRepository();
 
   static const _failure = AuthFailure(
@@ -68,6 +74,9 @@ class UnconfiguredAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithApple() async => throw _failure;
+
+  @override
+  Future<void> signInWithGoogle() async => throw _failure;
 }
 
 String? validateAuthEmail(String? value) {

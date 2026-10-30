@@ -346,7 +346,8 @@ void main() {
         'account-a',
         _draft(goal: 'endurance'),
       );
-      expect(edited.completedAt, isNull);
+      expect(edited.completedAt?.toUtc(), _serverCompletionTime);
+      expect(edited.hasCompletedBefore, isTrue);
       expect(edited.complete, isFalse);
       expect(edited.pending, isTrue);
     },

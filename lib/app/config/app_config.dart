@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -111,10 +113,8 @@ class AppConfig {
     if (supabasePublishableKey.startsWith('sb_secret_')) {
       return 'A backend secret key cannot be used in the app. Use a publishable key.';
     }
-    if (!supabasePublishableKey.startsWith('sb_publishable_')) {
-      // Require an explicit public-key format rather than accepting an opaque
-      // JWT that could accidentally contain service-role privileges.
-      return 'Use the project publishable key (sb_publishable_...), not a backend key.';
+    if (!supabasePublishableKey.startsWith('sb_publishable_') && !_isLegacyAnonKey(supabasePublishableKey)) {
+      return 'Use the project publishable key (sb_publishable_...) or public anon key, not a backend key.';
     }
     final redirect = Uri.tryParse(authRedirectUrl);
     if (redirect == null ||
@@ -124,6 +124,19 @@ class AppConfig {
       return 'Configure a secure, registered authentication callback URL.';
     }
     return null;
+  }
+
+  static bool _isLegacyAnonKey(String key) {
+    try {
+      final parts = key.split('.');
+      if (parts.length != 3 || parts.any((part) => part.isEmpty)) return false;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      // This prevents accidental use of privileged JWTs; the actual token is
+      // still validated by Supabase, never trusted for identity/access here.
+      return payload is Map && payload['role'] == 'anon';
+    } catch (_) {
+      return false;
+    }
   }
 
   static bool _isHttps(String value) {

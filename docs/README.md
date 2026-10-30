@@ -3,9 +3,9 @@
 This directory contains the approved product and visual references used during
 implementation.
 
-- `specs/LiftFlow_Codex_Cloud_PRD_v2.md` is the approved current behavior,
-  security and execution specification. `specs/01_LiftFlow_MVP_PRD.md` is the
-  earlier specification retained for history.
+- `specs/LiftFlow_Complete_App_PRD_Google_Login.txt` is the current approved
+  product specification. `specs/LiftFlow_Codex_Cloud_PRD_v2.md` and
+  `specs/01_LiftFlow_MVP_PRD.md` are retained for history.
 - `specs/02_LiftFlow_UI_UX_References.md` defines the visual system and screen
   composition.
 - `references/01_welcome.png` through `references/07_profile.png` are the

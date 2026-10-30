@@ -13,6 +13,18 @@ final authSetupMessageProvider = Provider<String>(
       'Account setup needed. Sign-in will be available once setup is complete.',
 );
 
+class AuthCallbackError extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void clear() => state = null;
+  void failed() => state =
+      'Sign-in could not be confirmed. Return to Google or Apple and try again.';
+}
+
+final authCallbackErrorProvider = NotifierProvider<AuthCallbackError, String?>(
+  AuthCallbackError.new,
+);
+
 final authUserProvider = StreamProvider<AuthUser?>((ref) {
   final repository = ref.watch(authRepositoryProvider);
   final changes = StreamController<AuthUser?>();
@@ -20,7 +32,13 @@ final authUserProvider = StreamProvider<AuthUser?>((ref) {
   // cannot be lost between yielding the initial value and attaching a listener.
   final subscription = repository.authStateChanges.listen(
     changes.add,
-    onError: changes.addError,
+    onError: (Object _, StackTrace _) {
+      if (!ref.mounted) return;
+      ref.read(authCallbackErrorProvider.notifier).failed();
+      // OAuth cancellation/malformed callbacks must not poison the identity
+      // stream or erase an independently restored, SDK-validated session.
+      changes.add(repository.currentUser);
+    },
     onDone: changes.close,
   );
   changes.add(repository.currentUser);

@@ -22,6 +22,9 @@ class OnboardingScreen extends StatefulWidget {
     required this.onRetrySync,
     required this.onComplete,
     required this.onSignOut,
+    this.exerciseOptions = const {},
+    this.editing = false,
+    this.onClose,
   });
 
   final OnboardingDraft draft;
@@ -36,6 +39,9 @@ class OnboardingScreen extends StatefulWidget {
   final Future<void> Function() onRetrySync;
   final Future<void> Function(OnboardingDraft) onComplete;
   final Future<void> Function() onSignOut;
+  final Map<String, String> exerciseOptions;
+  final bool editing;
+  final Future<void> Function()? onClose;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -282,12 +288,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         title: const Text('YOUR FITNESS PROFILE'),
         leading: IconButton(
           tooltip: 'Previous step',
-          onPressed: _busy || _step == 0
+          onPressed: _busy || (_step == 0 && widget.onClose == null)
               ? null
-              : () => _action(() => _goTo(_step - 1)),
+              : () => _action(() async {
+                  if (_step == 0) {
+                    if (await _save()) await widget.onClose?.call();
+                  } else {
+                    await _goTo(_step - 1);
+                  }
+                }),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         actions: [
+          if (widget.onClose != null)
+            IconButton(tooltip: 'Close profile editor', icon: const Icon(Icons.close), onPressed: _busy ? null : () => _action(() async { if (await _save()) await widget.onClose?.call(); })),
           IconButton(
             tooltip: 'Save answers',
             onPressed: _busy
@@ -452,6 +466,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'build_muscle': 'Build muscle',
         'strength': 'Get stronger',
         'general_fitness': 'General fitness',
+        'fat_loss_support': 'Strength training to support fat loss',
         'endurance': 'Improve muscular endurance',
       },
       _draft.goal,
@@ -554,6 +569,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const {
           'full_gym': 'Full gym',
           'dumbbells': 'Home dumbbells',
+          'barbell_rack': 'Barbell and rack',
           'bodyweight': 'Bodyweight',
           'custom': 'Custom equipment',
         },
@@ -584,11 +600,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ],
     ],
-    5 => _choices(
-      {for (var day = 2; day <= 6; day++) '$day': '$day days per week'},
-      _draft.trainingDays?.toString(),
-      (value) => _change(_draft.copyWith(trainingDays: int.parse(value))),
-    ),
+    5 => [
+      ..._choices(
+        {for (var day = 2; day <= 6; day++) '$day': '$day days per week'},
+        _draft.trainingDays?.toString(),
+        (value) => _change(_draft.copyWith(trainingDays: int.parse(value), preferredDays: const [])),
+      ),
+      const SizedBox(height: 12),
+      const Text('Preferred days (optional)'),
+      const Text('Choose your training days, or leave all unselected for a flexible schedule.'),
+      Wrap(spacing: 8, children: [
+        for (var day = 1; day <= 7; day++) FilterChip(
+          key: ValueKey('preferred-day-$day'),
+          label: Text(_dayNames[day - 1]),
+          selected: _draft.preferredDays.contains(day),
+          onSelected: _busy ? null : (selected) {
+            final days = [..._draft.preferredDays];
+            selected ? days.add(day) : days.remove(day);
+            days.sort();
+            _change(_draft.copyWith(preferredDays: days));
+          },
+        ),
+      ]),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(key: const ValueKey('training-start-date'),
+        onPressed: _busy ? null : _selectStartDate,
+        icon: const Icon(Icons.calendar_month),
+        label: Text(_draft.startDate == null ? 'Choose a start date (optional)' : 'Start date: ${_draft.startDate}'),
+      ),
+      if (_draft.startDate != null) TextButton(onPressed: _busy ? null : () => _change(_draft.copyWith(startDate: null)), child: const Text('Use next available day')),
+    ],
     6 => _choices(
       {
         for (final minutes in OnboardingDraft.durations)
@@ -598,6 +639,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       (value) => _change(_draft.copyWith(sessionMinutes: int.parse(value))),
     ),
     7 => [
+      OutlinedButton.icon(onPressed: _busy || widget.exerciseOptions.isEmpty ? null : () => _selectExercises(excluded: false), icon: const Icon(Icons.favorite_border), label: Text('Favorite exercises (${_draft.preferredExercises.length})')),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: _busy || widget.exerciseOptions.isEmpty ? null : () => _selectExercises(excluded: true), icon: const Icon(Icons.block), label: Text('Exercises to exclude (${_draft.excludedExercises.length})')),
+      if (widget.exerciseOptions.isEmpty) const Text('Exercise choices will be available when the library loads.'),
+      const SizedBox(height: 16),
       TextField(
         key: const ValueKey('constraints-field'),
         enabled: !_busy,
@@ -613,6 +659,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         maxLines: 8,
         onChanged: (value) => _change(_draft.copyWith(constraints: value)),
       ),
+      const SizedBox(height: 12),
+      const Text('For an injury or medical concern, consult a qualified professional. Exercise preferences are not a medical prescription.'),
     ],
     _ => _reviewContent(),
   };
@@ -715,12 +763,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : '${_draft.sessionMinutes} minutes',
       6,
     ),
+    if (_draft.preferredDays.isNotEmpty) _reviewRow('Preferred days', _draft.preferredDays.map((day) => day >= 1 && day <= 7 ? _dayNames[day - 1] : '?').join(', '), 5),
+    if (_draft.startDate != null) _reviewRow('Start date', _draft.startDate!, 5),
+    if (_draft.preferredExercises.isNotEmpty) _reviewRow('Favorite exercises', _exerciseNames(_draft.preferredExercises), 7),
+    if (_draft.excludedExercises.isNotEmpty) _reviewRow('Excluded exercises', _exerciseNames(_draft.excludedExercises), 7),
     _reviewRow(
       'Preferences',
       _draft.constraints.trim().isEmpty ? 'None added' : _draft.constraints,
       7,
     ),
     const SizedBox(height: 16),
+    if (widget.editing) const Text('Changes apply to future training suggestions. Existing plans and completed workouts keep their original details; review your plan after changing goals, equipment or schedule.'),
     const Text(
       'Training suggestions are general fitness information, not medical advice. You can edit these answers later.',
     ),
@@ -793,6 +846,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (value == null || value.isEmpty) return 'Not provided';
     final words = value.replaceAll('_', ' ');
     return '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  static const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  String _exerciseNames(List<String> ids) => ids.map((id) => widget.exerciseOptions[id] ?? 'Previously selected exercise').join(', ');
+
+  Future<void> _selectStartDate() async {
+    final now = DateTime.now();
+    final stored = DateTime.tryParse(_draft.startDate ?? '');
+    final date = await showDatePicker(context: context,
+      initialDate: stored ?? now,
+      firstDate: DateTime(2020), lastDate: DateTime(now.year + 10, 12, 31));
+    if (date != null && mounted) _change(_draft.copyWith(startDate: date.toIso8601String().substring(0, 10)));
+  }
+
+  Future<void> _selectExercises({required bool excluded}) async {
+    final selected = (excluded ? _draft.excludedExercises : _draft.preferredExercises).toSet();
+    var search = '';
+    final result = await showDialog<List<String>>(context: context, builder: (context) => StatefulBuilder(builder: (context, update) {
+      final options = widget.exerciseOptions.entries.where((entry) => entry.value.toLowerCase().contains(search.toLowerCase())).toList();
+      return AlertDialog(
+        title: Text(excluded ? 'Exclude exercises' : 'Favorite exercises'),
+        content: SizedBox(width: 440, height: 420, child: Column(children: [
+          TextField(decoration: const InputDecoration(labelText: 'Search exercises'), onChanged: (value) => update(() => search = value)),
+          Expanded(child: ListView.builder(itemCount: options.length, itemBuilder: (context, index) {
+            final option = options[index];
+            return CheckboxListTile(title: Text(option.value), value: selected.contains(option.key), onChanged: (value) => update(() { value == true ? selected.add(option.key) : selected.remove(option.key); }));
+          })),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, selected.toList()..sort()), child: const Text('Use selection'))],
+      );
+    }));
+    if (!mounted || result == null) return;
+    _change(excluded
+      ? _draft.copyWith(excludedExercises: result, preferredExercises: _draft.preferredExercises.where((id) => !result.contains(id)).toList())
+      : _draft.copyWith(preferredExercises: result, excludedExercises: _draft.excludedExercises.where((id) => !result.contains(id)).toList()));
   }
 
   static const _titles = [

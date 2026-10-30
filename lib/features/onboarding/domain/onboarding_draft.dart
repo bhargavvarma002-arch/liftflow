@@ -11,23 +11,32 @@ class OnboardingDraft {
     this.equipment,
     List<String> customEquipment = const [],
     this.trainingDays,
+    List<int> preferredDays = const [],
+    this.startDate,
+    List<String> preferredExercises = const [],
+    List<String> excludedExercises = const [],
     this.sessionMinutes,
     this.constraints = '',
     this.units = 'metric',
     this.step = 0,
     this.consent = false,
-  }) : customEquipment = List.unmodifiable(customEquipment);
+  }) : customEquipment = List.unmodifiable(customEquipment),
+       preferredDays = List.unmodifiable(preferredDays),
+       preferredExercises = List.unmodifiable(preferredExercises),
+       excludedExercises = List.unmodifiable(excludedExercises);
 
   static const goals = [
     'build_muscle',
     'strength',
     'general_fitness',
+    'fat_loss_support',
     'endurance',
   ];
   static const experiences = ['beginner', 'intermediate', 'advanced'];
   static const equipmentOptions = [
     'full_gym',
     'dumbbells',
+    'barbell_rack',
     'bodyweight',
     'custom',
   ];
@@ -42,6 +51,10 @@ class OnboardingDraft {
   final String? equipment;
   final List<String> customEquipment;
   final int? trainingDays;
+  final List<int> preferredDays;
+  final String? startDate;
+  final List<String> preferredExercises;
+  final List<String> excludedExercises;
   final int? sessionMinutes;
   final String constraints;
   final String units;
@@ -59,6 +72,10 @@ class OnboardingDraft {
     Object? equipment = _notProvided,
     List<String>? customEquipment,
     Object? trainingDays = _notProvided,
+    List<int>? preferredDays,
+    Object? startDate = _notProvided,
+    List<String>? preferredExercises,
+    List<String>? excludedExercises,
     Object? sessionMinutes = _notProvided,
     String? constraints,
     String? units,
@@ -83,6 +100,10 @@ class OnboardingDraft {
     trainingDays: identical(trainingDays, _notProvided)
         ? this.trainingDays
         : trainingDays as int?,
+    preferredDays: preferredDays ?? this.preferredDays,
+    startDate: identical(startDate, _notProvided) ? this.startDate : startDate as String?,
+    preferredExercises: preferredExercises ?? this.preferredExercises,
+    excludedExercises: excludedExercises ?? this.excludedExercises,
     sessionMinutes: identical(sessionMinutes, _notProvided)
         ? this.sessionMinutes
         : sessionMinutes as int?,
@@ -101,6 +122,10 @@ class OnboardingDraft {
     'equipment': equipment,
     'custom_equipment': customEquipment.toList(),
     'training_days': trainingDays,
+    'preferred_days': preferredDays.toList(),
+    'start_date': startDate,
+    'preferred_exercises': preferredExercises.toList(),
+    'excluded_exercises': excludedExercises.toList(),
     'session_minutes': sessionMinutes,
     'constraints': constraints,
     'units': units,
@@ -120,6 +145,10 @@ class OnboardingDraft {
             (json['custom_equipment'] as List<dynamic>? ?? const [])
                 .cast<String>(),
         trainingDays: _integer(json['training_days']),
+        preferredDays: (json['preferred_days'] as List<dynamic>? ?? const []).map((value) => _integer(value) ?? 0).toList(),
+        startDate: json['start_date'] as String?,
+        preferredExercises: (json['preferred_exercises'] as List<dynamic>? ?? const []).cast<String>(),
+        excludedExercises: (json['excluded_exercises'] as List<dynamic>? ?? const []).cast<String>(),
         sessionMinutes: _integer(json['session_minutes']),
         constraints: json['constraints'] as String? ?? '',
         units: json['units'] as String? ?? 'metric',
@@ -143,9 +172,9 @@ class OnboardingDraft {
       2 => const ['age'],
       3 => const ['height_cm', 'weight_kg', 'units'],
       4 => const ['equipment', 'custom_equipment'],
-      5 => const ['training_days'],
+      5 => const ['training_days', 'preferred_days', 'start_date'],
       6 => const ['session_minutes'],
-      7 => const ['constraints'],
+      7 => const ['constraints', 'preferred_exercises', 'excluded_exercises'],
       reviewStep => all.keys.toList(),
       _ => const ['step'],
     };
@@ -202,6 +231,22 @@ class OnboardingDraft {
     if (trainingDays == null || trainingDays! < 2 || trainingDays! > 6) {
       errors['training_days'] = 'Choose from 2 to 6 training days per week.';
     }
+    if (preferredDays.isNotEmpty && (preferredDays.length != trainingDays ||
+        preferredDays.toSet().length != preferredDays.length ||
+        preferredDays.any((day) => day < 1 || day > 7))) {
+      errors['preferred_days'] = 'Choose exactly ${trainingDays ?? "your"} different training days, or leave all days unselected.';
+    }
+    if (startDate != null && !isCalendarDate(startDate!)) {
+      errors['start_date'] = 'Choose a valid training start date.';
+    }
+    for (final entry in {'preferred_exercises': preferredExercises, 'excluded_exercises': excludedExercises}.entries) {
+      if (entry.value.length > 120 || entry.value.toSet().length != entry.value.length || entry.value.any((id) => !_uuid.hasMatch(id))) {
+        errors[entry.key] = 'Choose up to 120 different exercises from the library.';
+      }
+    }
+    if (preferredExercises.any(excludedExercises.contains)) {
+      errors['excluded_exercises'] = 'An exercise cannot be both a favorite and excluded.';
+    }
     if (!durations.contains(sessionMinutes)) {
       errors['session_minutes'] = 'Choose an available session length.';
     }
@@ -234,6 +279,10 @@ class OnboardingDraft {
         (index) => customEquipment[index] == other.customEquipment[index],
       ) &&
       trainingDays == other.trainingDays &&
+      _listEqual(preferredDays, other.preferredDays) &&
+      startDate == other.startDate &&
+      _listEqual(preferredExercises, other.preferredExercises) &&
+      _listEqual(excludedExercises, other.excludedExercises) &&
       sessionMinutes == other.sessionMinutes &&
       constraints == other.constraints &&
       units == other.units &&
@@ -250,12 +299,24 @@ class OnboardingDraft {
     equipment,
     Object.hashAll(customEquipment),
     trainingDays,
+    Object.hashAll(preferredDays),
+    startDate,
+    Object.hashAll(preferredExercises),
+    Object.hashAll(excludedExercises),
     sessionMinutes,
     constraints,
     units,
     step,
     consent,
   );
+
+  static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+  static bool _listEqual<T>(List<T> a, List<T> b) => a.length == b.length && List.generate(a.length, (i) => i).every((i) => a[i] == b[i]);
+  static bool isCalendarDate(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
+    final date = DateTime.tryParse(value);
+    return date != null && date.toIso8601String().substring(0, 10) == value;
+  }
 }
 
 double centimetersToInches(double centimeters) => centimeters / 2.54;

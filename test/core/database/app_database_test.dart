@@ -6,7 +6,7 @@ import 'package:liftflow/core/database/app_database.dart';
 
 void main() {
   test(
-    'initializes the Phase 2 tables and account drafts at schema version 3',
+    'initializes the Phase 2 tables and account drafts at schema version 4',
     () async {
       final database = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(database.close);
@@ -21,7 +21,7 @@ void main() {
           .customSelect('PRAGMA user_version')
           .getSingle();
 
-      expect(version.read<int>('user_version'), 3);
+      expect(version.read<int>('user_version'), 4);
       expect(
         names,
         containsAll(<String>{
@@ -68,6 +68,6 @@ void main() {
         .getSingle();
 
     expect(outboxTable?.read<String>('name'), 'sync_outbox_entries');
-    expect(version.read<int>('user_version'), 3);
+    expect(version.read<int>('user_version'), 4);
   });
 }

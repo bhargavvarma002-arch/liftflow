@@ -20,6 +20,9 @@ class OnboardingRecord {
   final DateTime? completedAt;
   bool get pending => localRevision > syncedLocalRevision;
   bool get complete => completedAt != null && !pending && draft.isComplete;
+  /// Eligibility already confirmed by a real server finalization. Later
+  /// offline profile edits must not lock access to saved free workouts.
+  bool get hasCompletedBefore => completedAt != null;
 }
 
 class RemoteOnboardingRecord {
@@ -184,6 +187,7 @@ class OnboardingRepository {
           localRevision: (current?.localRevision ?? 0) + 1,
           syncedLocalRevision: current?.syncedLocalRevision ?? 0,
           remoteRevision: current?.remoteRevision ?? 0,
+          completedAt: current?.completedAt,
         );
         await _write(userId, record);
         return record;
@@ -238,7 +242,7 @@ class OnboardingRepository {
       localRevision: revision,
       syncedLocalRevision: revision,
       remoteRevision: cloud.revision,
-      completedAt: cloud.completedAt,
+      completedAt: cloud.completedAt ?? latest?.completedAt,
     );
     await _write(userId, record);
     return record;
@@ -291,6 +295,7 @@ class OnboardingRepository {
       localRevision: local.localRevision,
       syncedLocalRevision: local.syncedLocalRevision,
       remoteRevision: cloud.revision,
+      completedAt: local.completedAt,
     );
     await database.transaction(() async {
       final latest = await readLocal(userId);

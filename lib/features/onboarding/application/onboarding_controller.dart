@@ -117,6 +117,7 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
           localRevision: current.record.localRevision,
           syncedLocalRevision: current.record.syncedLocalRevision,
           remoteRevision: current.record.remoteRevision,
+          completedAt: current.record.completedAt,
         ),
         // Ordinary input saves must not disable a focused text field. The
         // widget serializes its writes and guards navigation while they run.
