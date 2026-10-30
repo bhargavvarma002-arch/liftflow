@@ -22,6 +22,9 @@ jobs:
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/bootstrap.sql
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610290001_phase3_auth_onboarding.sql
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/onboarding_security.sql
+          docker exec liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 -c 'create role service_role nologin bypassrls;'
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610300001_complete_app_sync.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/sync_security.sql
       - name: Remove only the test container
         if: always()
         run: docker rm -f liftflow-sql-test || true

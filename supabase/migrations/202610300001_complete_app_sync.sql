@@ -231,4 +231,167 @@ end;
 $$;
 revoke all on function public.reserve_ai_request(uuid,integer) from public,anon,authenticated;
 grant execute on function public.reserve_ai_request(uuid,integer) to service_role;
+
+-- Extend the existing profile constraints without replacing or clearing data.
+alter table public.profiles drop constraint profiles_goal_check;
+alter table public.profiles add constraint profiles_goal_check check(goal in ('build_muscle','strength','general_fitness','endurance','fat_loss_support'));
+alter table public.profiles drop constraint profiles_equipment_check;
+alter table public.profiles add constraint profiles_equipment_check check(equipment in ('full_gym','dumbbells','bodyweight','custom','barbell_rack'));
+
+create or replace function public.finalize_onboarding(
+  p_payload jsonb,
+  p_expected_revision bigint,
+  p_consent_version text
+) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_extra text;
+  v_user_id uuid := auth.uid();
+  v_revision bigint;
+  v_age integer;
+  v_height numeric;
+  v_weight numeric;
+  v_training_days integer;
+  v_session_minutes integer;
+  v_custom jsonb := p_payload -> 'custom_equipment';
+begin
+  if v_user_id is null then
+    raise exception using errcode = '28000', message = 'authentication_required';
+  end if;
+  if jsonb_typeof(p_payload) is distinct from 'object'
+     or octet_length(p_payload::text) > 16384
+     or p_consent_version is null
+     or char_length(btrim(p_consent_version)) not between 1 and 100
+     or p_payload -> 'consent' is distinct from 'true'::jsonb then
+    raise exception using errcode = '22023', message = 'invalid_onboarding_profile';
+  end if;
+
+  -- JSON types are validated before casts: strings that resemble numbers and
+  -- missing fields cannot bypass the server's completion requirements.
+  if jsonb_typeof(p_payload -> 'goal') is distinct from 'string'
+     or p_payload ->> 'goal' not in ('build_muscle', 'strength', 'general_fitness', 'endurance', 'fat_loss_support')
+     or jsonb_typeof(p_payload -> 'experience') is distinct from 'string'
+     or p_payload ->> 'experience' not in ('beginner', 'intermediate', 'advanced')
+     or jsonb_typeof(p_payload -> 'equipment') is distinct from 'string'
+     or p_payload ->> 'equipment' not in ('full_gym', 'dumbbells', 'bodyweight', 'custom', 'barbell_rack')
+     or jsonb_typeof(p_payload -> 'units') is distinct from 'string'
+     or p_payload ->> 'units' not in ('metric', 'imperial')
+     or jsonb_typeof(p_payload -> 'age') is distinct from 'number'
+     or (p_payload ->> 'age') !~ '^[0-9]{1,3}$'
+     or jsonb_typeof(p_payload -> 'height_cm') is distinct from 'number'
+     or jsonb_typeof(p_payload -> 'weight_kg') is distinct from 'number'
+     or jsonb_typeof(p_payload -> 'training_days') is distinct from 'number'
+     or (p_payload ->> 'training_days') !~ '^[0-9]$'
+     or jsonb_typeof(p_payload -> 'session_minutes') is distinct from 'number'
+     or (p_payload ->> 'session_minutes') !~ '^[0-9]{2}$'
+     or jsonb_typeof(p_payload -> 'constraints') is distinct from 'string'
+     or char_length(p_payload ->> 'constraints') > 500 then
+    raise exception using errcode = '22023', message = 'invalid_onboarding_profile';
+  end if;
+
+  v_age := (p_payload ->> 'age')::integer;
+  v_height := (p_payload ->> 'height_cm')::numeric;
+  v_weight := (p_payload ->> 'weight_kg')::numeric;
+  v_training_days := (p_payload ->> 'training_days')::integer;
+  v_session_minutes := (p_payload ->> 'session_minutes')::integer;
+  if v_age not between 18 and 120 or v_height not between 80 and 250
+     or v_weight not between 20 and 400 or v_training_days not between 2 and 6
+     or v_session_minutes not in (30, 45, 60, 75, 90) then
+    raise exception using errcode = '22023', message = 'invalid_onboarding_profile';
+  end if;
+
+  if v_custom is not null and v_custom <> 'null'::jsonb then
+    if jsonb_typeof(v_custom) is distinct from 'array' then
+      raise exception using errcode = '22023', message = 'invalid_custom_equipment';
+    end if;
+    if jsonb_array_length(v_custom) > 30 or exists (
+      select 1 from jsonb_array_elements(v_custom) as item(value)
+      where jsonb_typeof(item.value) is distinct from 'string'
+        or char_length(btrim(item.value #>> '{}')) not between 1 and 80
+    ) then
+      raise exception using errcode = '22023', message = 'invalid_custom_equipment';
+    end if;
+  end if;
+  if p_payload ->> 'equipment' = 'custom'
+     and (v_custom is null or v_custom = 'null'::jsonb
+       or jsonb_array_length(v_custom) = 0) then
+    raise exception using errcode = '22023', message = 'invalid_custom_equipment';
+  end if;
+
+
+  -- New optional answers are persisted in the revisioned onboarding draft.
+  if p_payload ? 'preferred_days' then
+    if jsonb_typeof(p_payload->'preferred_days') is distinct from 'array' then
+      raise exception using errcode='22023', message='invalid_preferred_days';
+    end if;
+    if jsonb_array_length(p_payload->'preferred_days') not in (0, v_training_days)
+       or exists(select 1 from jsonb_array_elements(p_payload->'preferred_days') d
+                 where jsonb_typeof(d) <> 'number' or d::text !~ '^[1-7]$')
+       or (select count(*) <> count(distinct d) from jsonb_array_elements(p_payload->'preferred_days') d) then
+      raise exception using errcode='22023', message='invalid_preferred_days';
+    end if;
+  end if;
+  for v_extra in select unnest(array['preferred_exercises','excluded_exercises']) loop
+    if p_payload ? v_extra then
+      if jsonb_typeof(p_payload->v_extra) is distinct from 'array' then
+        raise exception using errcode='22023', message='invalid_exercise_preferences';
+      end if;
+      if jsonb_array_length(p_payload->v_extra)>120 or exists(
+        select 1 from jsonb_array_elements(p_payload->v_extra) e
+        where jsonb_typeof(e) <> 'string' or e #>> '{}' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      ) or (select count(*) <> count(distinct e) from jsonb_array_elements(p_payload->v_extra) e) then
+        raise exception using errcode='22023', message='invalid_exercise_preferences';
+      end if;
+    end if;
+  end loop;
+  if exists(select 1 from jsonb_array_elements_text(coalesce(p_payload->'preferred_exercises','[]'::jsonb)) p
+    join jsonb_array_elements_text(coalesce(p_payload->'excluded_exercises','[]'::jsonb)) e on p=e) then
+    raise exception using errcode='22023', message='conflicting_exercise_preferences';
+  end if;
+  if p_payload->>'start_date' is not null then
+    if jsonb_typeof(p_payload->'start_date') <> 'string' or p_payload->>'start_date' !~ '^\d{4}-\d{2}-\d{2}$' then
+      raise exception using errcode='22023', message='invalid_start_date';
+    end if;
+    begin
+      if to_char((p_payload->>'start_date')::date, 'YYYY-MM-DD') <> p_payload->>'start_date' then
+        raise exception using errcode='22023', message='invalid_start_date';
+      end if;
+    exception when datetime_field_overflow or invalid_datetime_format then
+      raise exception using errcode='22023', message='invalid_start_date';
+    end;
+  end if;
+
+  -- The CAS update and profile write share one transaction. A stale device
+  -- cannot complete onboarding over newer remote answers, even after login.
+  v_revision := public.save_onboarding_draft(p_payload, 8, p_expected_revision);
+  insert into public.profiles (
+    user_id, goal, experience, age, height_cm, weight_kg, equipment,
+    custom_equipment, training_days, session_minutes, constraints, units,
+    consent_version, consented_at, completed_at, onboarding_revision
+  ) values (
+    v_user_id, p_payload ->> 'goal', p_payload ->> 'experience', v_age,
+    v_height, v_weight, p_payload ->> 'equipment',
+    nullif(v_custom, 'null'::jsonb), v_training_days, v_session_minutes,
+    p_payload ->> 'constraints', p_payload ->> 'units',
+    btrim(p_consent_version), now(), now(), v_revision
+  ) on conflict (user_id) do update set
+    goal = excluded.goal,
+    experience = excluded.experience,
+    age = excluded.age,
+    height_cm = excluded.height_cm,
+    weight_kg = excluded.weight_kg,
+    equipment = excluded.equipment,
+    custom_equipment = excluded.custom_equipment,
+    training_days = excluded.training_days,
+    session_minutes = excluded.session_minutes,
+    constraints = excluded.constraints,
+    units = excluded.units,
+    consent_version = excluded.consent_version,
+    consented_at = excluded.consented_at,
+    completed_at = excluded.completed_at,
+    onboarding_revision = excluded.onboarding_revision,
+    updated_at = now();
+  return v_revision;
+end;
+$$;
 commit;

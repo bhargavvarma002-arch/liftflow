@@ -8,11 +8,13 @@ The owner approved `docs/specs/LiftFlow_Complete_App_PRD_Google_Login.txt` as th
 - Onboarding additions for a fat-loss-supportive goal, barbell/rack equipment, preferred days and exercise preferences. A completed profile keeps its prior completion timestamp when edited offline, but access routing still needs to be updated for the new free tier.
 - Additive SQLite schema version 4 with account identifiers, additional workout data and account-scoped document records. Migration tests preserve the original Phase 2 workout values. The workout store has been partially extended for editing and ownership; a focused isolation test checks that another account cannot load a session or claim a plan.
 - An initial catalog of 46 exercises with stable identifiers and metadata. Exercise instructions, substitution coverage, library UI and the requested approximately 120 curated entries need further work.
-- Initial RevenueCat gateway, training analytics models and a draft Supabase sync/entitlement migration. These are incomplete integrations. **Do not apply the new backend migration yet:** it requires a full security and concurrency review and isolated authorization tests.
+- Initial RevenueCat gateway, training analytics models and a draft Supabase sync/entitlement migration. These are incomplete integrations. **Do not apply the new backend migration yet:** it requires further security and concurrency review.
 
 ## Latest checks
 
-On this Linux cloud instance, `flutter analyze --no-pub` passed. `flutter test --no-pub --concurrency=1 --reporter expanded` ran 112 tests: 109 passed and 3 visual golden cases failed. The same three cases failed on the earlier Linux baseline; the prior Phase 3 branch passed all goldens on Windows. The current changes have not yet been verified on Windows CI. The Android debug build must be checked separately; a running or previous build is not evidence that this revision built successfully.
+On this Linux cloud instance, `flutter analyze --no-pub` passed. `flutter test --no-pub --concurrency=1 --reporter expanded` ran 112 tests: 109 passed and 3 visual golden cases failed. The same three cases failed on the earlier Linux baseline; the prior Phase 3 branch passed all goldens on Windows. The current changes have not yet been verified on Windows CI. `flutter build apk --debug --no-pub` passed after enabling the notification plugin's required desugaring; the APK has not been run on a device.
+
+The new standalone PostgreSQL test passed on a disposable local PostgreSQL 17 container with test-only authentication stubs. It checks account isolation, denied direct writes, replay, revision conflicts, forbidden entitlement fields and the new onboarding options. It does not establish hosted Supabase behavior or complete security review.
 
 ## Unfinished work
 
