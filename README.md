@@ -73,10 +73,10 @@ billing/AI settings. Apply migrations and deploy functions only to the approved
 target after review and explicit owner approval. Never put private credentials
 in Flutter or chat.
 
-The local database upgrades additively from schema 2 or 3 to version 4. Drafts
+The local database upgrades additively from schema 2, 3 or 4 to version 5. Drafts
 have separate local, acknowledged and server revisions; offline edits remain on
 the device. Existing unowned Phase 2 data is not automatically assigned to an
-account. Cloud workout synchronization is not yet implemented.
+account. The sync client now queues/replays account-scoped snapshots, imports cloud changes and asks for conflict decisions. Two-database tests pass; hosted Supabase and real two-device acceptance remain unverified.
 
 The membership screen requires server-confirmed entitlement before enabling
 premium features. A locally cached entitlement alone never grants access on
@@ -91,7 +91,7 @@ The iOS project includes the secure-storage keychain entitlement configuration;
 signing and real-device Keychain/Apple testing require the owner's Apple setup.
 
 Review screenshots can be reproduced with
-`flutter test tool/capture_phase3_test.dart`. Onboarding captures explicitly use
+`flutter test tool/capture_complete_app_test.dart`. Onboarding captures explicitly use
 widget fixtures; they do not demonstrate live Supabase accounts or emulators.
 
 The web build is currently used for Welcome/account UI smoke checks. The
@@ -128,3 +128,8 @@ The detailed Phase 2 implementation and validation report is in
 - Original Stitch references: `docs/references/`
 - Phase 1 captures: `docs/screenshots/phase_1/`
 - Phase 2 persistence captures: `docs/screenshots/phase_2/`
+
+See `docs/FEATURE_STATUS.md` for the current feature status and remaining work.
+`docs/SETUP_CLOUD.md`, `.env.example` and `supabase/README.md` describe public client
+configuration and separate server-only secrets. No hosted integrations are
+configured or deployed by this branch.

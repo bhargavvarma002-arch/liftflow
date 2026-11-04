@@ -9,7 +9,8 @@ import 'package:uuid/uuid.dart';
 /// Builds a local manual workout from deliberate user selections. No sample
 /// plan or suggested strength is inserted into a new user's account.
 class QuickWorkoutBuilder extends ConsumerStatefulWidget {
-  const QuickWorkoutBuilder({super.key});
+  const QuickWorkoutBuilder({super.key, this.actionLabel = 'Start workout'});
+  final String actionLabel;
 
   @override
   ConsumerState<QuickWorkoutBuilder> createState() =>
@@ -107,7 +108,7 @@ class _QuickWorkoutBuilderState extends ConsumerState<QuickWorkoutBuilder> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: selected.isEmpty ? null : _start,
-                  child: Text('Start workout (${selected.length})'),
+                  child: Text('${widget.actionLabel} (${selected.length})'),
                 ),
               ),
             ),

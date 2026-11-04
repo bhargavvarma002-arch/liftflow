@@ -1,3 +1,6 @@
+import 'package:liftflow/core/auth/account_bound_screen.dart';
+import 'package:liftflow/features/plans/presentation/routine_editor_screen.dart';
+import 'package:liftflow/features/workout/presentation/screens/quick_workout_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/core/database/database_providers.dart';
@@ -40,7 +43,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Plan saved on this device. Cloud sync is not available yet.',
+              'Plan saved on this device and queued for cloud synchronization.',
             ),
           ),
         );
@@ -58,6 +61,48 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     } finally {
       if (mounted) setState(() => saving = false);
     }
+  }
+
+  Future<void> _manual({WorkoutPlan? existing, bool duplicate = false}) async {
+    final owner = ref.read(authRepositoryProvider).currentUser?.id;
+    if (owner == null) return;
+    Widget bound(Widget child) =>
+        AccountBoundScreen(userId: owner, child: child);
+    final plan =
+        existing ??
+        await Navigator.push<WorkoutPlan>(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                bound(const QuickWorkoutBuilder(actionLabel: 'Use exercises')),
+          ),
+        );
+    if (plan == null ||
+        !mounted ||
+        ref.read(authRepositoryProvider).currentUser?.id != owner) {
+      return;
+    }
+    final imperial =
+        ref
+            .read(onboardingControllerProvider)
+            .asData
+            ?.value
+            .record
+            .draft
+            .units ==
+        'imperial';
+    await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => bound(
+          RoutineEditorScreen(
+            plan: plan,
+            editing: existing != null && !duplicate,
+            imperial: imperial,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -87,6 +132,38 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         body = ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            ref
+                .watch(savedWorkoutPlansProvider)
+                .when(
+                  skipLoadingOnReload: false,
+                  skipLoadingOnRefresh: false,
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => TextButton(
+                    onPressed: () => ref.invalidate(savedWorkoutPlansProvider),
+                    child: const Text('Could not load saved routines. Retry'),
+                  ),
+                  data: (saved) => ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text('Saved routines (${saved.length})'),
+                    children: [
+                      for (final plan in saved)
+                        ListTile(
+                          title: Text(plan.name),
+                          subtitle: Text(
+                            'Version ${plan.version} · ${plan.exercises.length} exercises',
+                          ),
+                          onTap: () => _manual(existing: plan),
+                          trailing: IconButton(
+                            tooltip: 'Duplicate ${plan.name}',
+                            icon: const Icon(Icons.copy_outlined),
+                            onPressed: () =>
+                                _manual(existing: plan, duplicate: true),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            const SizedBox(height: 16),
             Text(
               'Your plan preview',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -129,7 +206,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => const MembershipScreen(),
+                    builder: (_) => AccountBoundScreen(
+                      userId: userId,
+                      child: const MembershipScreen(),
+                    ),
                   ),
                 ),
                 child: const Text('Explore premium'),
@@ -146,7 +226,16 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('My plan')),
+      appBar: AppBar(
+        title: const Text('My plan'),
+        actions: [
+          IconButton(
+            tooltip: 'Create manual routine',
+            onPressed: saving ? null : () => _manual(),
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
       body: body,
     );
   }

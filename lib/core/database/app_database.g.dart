@@ -6019,6 +6019,16 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $SyncOutboxEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _baseRemoteRevisionMeta =
+      const VerificationMeta('baseRemoteRevision');
+  @override
+  late final GeneratedColumn<int> baseRemoteRevision = GeneratedColumn<int>(
+    'base_remote_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
   late final GeneratedColumn<String> userId = GeneratedColumn<String>(
@@ -6175,6 +6185,7 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   );
   @override
   List<GeneratedColumn> get $columns => [
+    baseRemoteRevision,
     userId,
     operationId,
     entityType,
@@ -6202,6 +6213,15 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('base_remote_revision')) {
+      context.handle(
+        _baseRemoteRevisionMeta,
+        baseRemoteRevision.isAcceptableOrUnknown(
+          data['base_remote_revision']!,
+          _baseRemoteRevisionMeta,
+        ),
+      );
+    }
     if (data.containsKey('user_id')) {
       context.handle(
         _userIdMeta,
@@ -6333,6 +6353,10 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
   SyncOutboxEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SyncOutboxEntry(
+      baseRemoteRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}base_remote_revision'],
+      ),
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}user_id'],
@@ -6399,6 +6423,7 @@ class $SyncOutboxEntriesTable extends SyncOutboxEntries
 }
 
 class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
+  final int? baseRemoteRevision;
   final String? userId;
   final String operationId;
   final String entityType;
@@ -6414,6 +6439,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   final DateTime createdAt;
   final DateTime updatedAt;
   const SyncOutboxEntry({
+    this.baseRemoteRevision,
     this.userId,
     required this.operationId,
     required this.entityType,
@@ -6432,6 +6458,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || baseRemoteRevision != null) {
+      map['base_remote_revision'] = Variable<int>(baseRemoteRevision);
+    }
     if (!nullToAbsent || userId != null) {
       map['user_id'] = Variable<String>(userId);
     }
@@ -6459,6 +6488,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 
   SyncOutboxEntriesCompanion toCompanion(bool nullToAbsent) {
     return SyncOutboxEntriesCompanion(
+      baseRemoteRevision: baseRemoteRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseRemoteRevision),
       userId: userId == null && nullToAbsent
           ? const Value.absent()
           : Value(userId),
@@ -6490,6 +6522,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SyncOutboxEntry(
+      baseRemoteRevision: serializer.fromJson<int?>(json['baseRemoteRevision']),
       userId: serializer.fromJson<String?>(json['userId']),
       operationId: serializer.fromJson<String>(json['operationId']),
       entityType: serializer.fromJson<String>(json['entityType']),
@@ -6510,6 +6543,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'baseRemoteRevision': serializer.toJson<int?>(baseRemoteRevision),
       'userId': serializer.toJson<String?>(userId),
       'operationId': serializer.toJson<String>(operationId),
       'entityType': serializer.toJson<String>(entityType),
@@ -6528,6 +6562,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   }
 
   SyncOutboxEntry copyWith({
+    Value<int?> baseRemoteRevision = const Value.absent(),
     Value<String?> userId = const Value.absent(),
     String? operationId,
     String? entityType,
@@ -6543,6 +6578,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => SyncOutboxEntry(
+    baseRemoteRevision: baseRemoteRevision.present
+        ? baseRemoteRevision.value
+        : this.baseRemoteRevision,
     userId: userId.present ? userId.value : this.userId,
     operationId: operationId ?? this.operationId,
     entityType: entityType ?? this.entityType,
@@ -6564,6 +6602,9 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   );
   SyncOutboxEntry copyWithCompanion(SyncOutboxEntriesCompanion data) {
     return SyncOutboxEntry(
+      baseRemoteRevision: data.baseRemoteRevision.present
+          ? data.baseRemoteRevision.value
+          : this.baseRemoteRevision,
       userId: data.userId.present ? data.userId.value : this.userId,
       operationId: data.operationId.present
           ? data.operationId.value
@@ -6600,6 +6641,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   @override
   String toString() {
     return (StringBuffer('SyncOutboxEntry(')
+          ..write('baseRemoteRevision: $baseRemoteRevision, ')
           ..write('userId: $userId, ')
           ..write('operationId: $operationId, ')
           ..write('entityType: $entityType, ')
@@ -6620,6 +6662,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 
   @override
   int get hashCode => Object.hash(
+    baseRemoteRevision,
     userId,
     operationId,
     entityType,
@@ -6639,6 +6682,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncOutboxEntry &&
+          other.baseRemoteRevision == this.baseRemoteRevision &&
           other.userId == this.userId &&
           other.operationId == this.operationId &&
           other.entityType == this.entityType &&
@@ -6656,6 +6700,7 @@ class SyncOutboxEntry extends DataClass implements Insertable<SyncOutboxEntry> {
 }
 
 class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
+  final Value<int?> baseRemoteRevision;
   final Value<String?> userId;
   final Value<String> operationId;
   final Value<String> entityType;
@@ -6672,6 +6717,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const SyncOutboxEntriesCompanion({
+    this.baseRemoteRevision = const Value.absent(),
     this.userId = const Value.absent(),
     this.operationId = const Value.absent(),
     this.entityType = const Value.absent(),
@@ -6689,6 +6735,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     this.rowid = const Value.absent(),
   });
   SyncOutboxEntriesCompanion.insert({
+    this.baseRemoteRevision = const Value.absent(),
     this.userId = const Value.absent(),
     required String operationId,
     required String entityType,
@@ -6713,6 +6760,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<SyncOutboxEntry> custom({
+    Expression<int>? baseRemoteRevision,
     Expression<String>? userId,
     Expression<String>? operationId,
     Expression<String>? entityType,
@@ -6730,6 +6778,8 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (baseRemoteRevision != null)
+        'base_remote_revision': baseRemoteRevision,
       if (userId != null) 'user_id': userId,
       if (operationId != null) 'operation_id': operationId,
       if (entityType != null) 'entity_type': entityType,
@@ -6749,6 +6799,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   }
 
   SyncOutboxEntriesCompanion copyWith({
+    Value<int?>? baseRemoteRevision,
     Value<String?>? userId,
     Value<String>? operationId,
     Value<String>? entityType,
@@ -6766,6 +6817,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
     Value<int>? rowid,
   }) {
     return SyncOutboxEntriesCompanion(
+      baseRemoteRevision: baseRemoteRevision ?? this.baseRemoteRevision,
       userId: userId ?? this.userId,
       operationId: operationId ?? this.operationId,
       entityType: entityType ?? this.entityType,
@@ -6787,6 +6839,9 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (baseRemoteRevision.present) {
+      map['base_remote_revision'] = Variable<int>(baseRemoteRevision.value);
+    }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
     }
@@ -6838,6 +6893,7 @@ class SyncOutboxEntriesCompanion extends UpdateCompanion<SyncOutboxEntry> {
   @override
   String toString() {
     return (StringBuffer('SyncOutboxEntriesCompanion(')
+          ..write('baseRemoteRevision: $baseRemoteRevision, ')
           ..write('userId: $userId, ')
           ..write('operationId: $operationId, ')
           ..write('entityType: $entityType, ')
@@ -7959,6 +8015,267 @@ class UserDocumentsCompanion extends UpdateCompanion<UserDocument> {
   }
 }
 
+class $LocalSyncStatesTable extends LocalSyncStates
+    with TableInfo<$LocalSyncStatesTable, LocalSyncState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSyncStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<int> cursor = GeneratedColumn<int>(
+    'cursor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _blockedMeta = const VerificationMeta(
+    'blocked',
+  );
+  @override
+  late final GeneratedColumn<bool> blocked = GeneratedColumn<bool>(
+    'blocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("blocked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, cursor, blocked];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_sync_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalSyncState> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    }
+    if (data.containsKey('blocked')) {
+      context.handle(
+        _blockedMeta,
+        blocked.isAcceptableOrUnknown(data['blocked']!, _blockedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  LocalSyncState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalSyncState(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cursor'],
+      )!,
+      blocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}blocked'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSyncStatesTable createAlias(String alias) {
+    return $LocalSyncStatesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalSyncState extends DataClass implements Insertable<LocalSyncState> {
+  final String userId;
+  final int cursor;
+  final bool blocked;
+  const LocalSyncState({
+    required this.userId,
+    required this.cursor,
+    required this.blocked,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['cursor'] = Variable<int>(cursor);
+    map['blocked'] = Variable<bool>(blocked);
+    return map;
+  }
+
+  LocalSyncStatesCompanion toCompanion(bool nullToAbsent) {
+    return LocalSyncStatesCompanion(
+      userId: Value(userId),
+      cursor: Value(cursor),
+      blocked: Value(blocked),
+    );
+  }
+
+  factory LocalSyncState.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalSyncState(
+      userId: serializer.fromJson<String>(json['userId']),
+      cursor: serializer.fromJson<int>(json['cursor']),
+      blocked: serializer.fromJson<bool>(json['blocked']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'cursor': serializer.toJson<int>(cursor),
+      'blocked': serializer.toJson<bool>(blocked),
+    };
+  }
+
+  LocalSyncState copyWith({String? userId, int? cursor, bool? blocked}) =>
+      LocalSyncState(
+        userId: userId ?? this.userId,
+        cursor: cursor ?? this.cursor,
+        blocked: blocked ?? this.blocked,
+      );
+  LocalSyncState copyWithCompanion(LocalSyncStatesCompanion data) {
+    return LocalSyncState(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      blocked: data.blocked.present ? data.blocked.value : this.blocked,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSyncState(')
+          ..write('userId: $userId, ')
+          ..write('cursor: $cursor, ')
+          ..write('blocked: $blocked')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, cursor, blocked);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalSyncState &&
+          other.userId == this.userId &&
+          other.cursor == this.cursor &&
+          other.blocked == this.blocked);
+}
+
+class LocalSyncStatesCompanion extends UpdateCompanion<LocalSyncState> {
+  final Value<String> userId;
+  final Value<int> cursor;
+  final Value<bool> blocked;
+  final Value<int> rowid;
+  const LocalSyncStatesCompanion({
+    this.userId = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.blocked = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSyncStatesCompanion.insert({
+    required String userId,
+    this.cursor = const Value.absent(),
+    this.blocked = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId);
+  static Insertable<LocalSyncState> custom({
+    Expression<String>? userId,
+    Expression<int>? cursor,
+    Expression<bool>? blocked,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (cursor != null) 'cursor': cursor,
+      if (blocked != null) 'blocked': blocked,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSyncStatesCompanion copyWith({
+    Value<String>? userId,
+    Value<int>? cursor,
+    Value<bool>? blocked,
+    Value<int>? rowid,
+  }) {
+    return LocalSyncStatesCompanion(
+      userId: userId ?? this.userId,
+      cursor: cursor ?? this.cursor,
+      blocked: blocked ?? this.blocked,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<int>(cursor.value);
+    }
+    if (blocked.present) {
+      map['blocked'] = Variable<bool>(blocked.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSyncStatesCompanion(')
+          ..write('userId: $userId, ')
+          ..write('cursor: $cursor, ')
+          ..write('blocked: $blocked, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7983,6 +8300,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalOnboardingDraftsTable localOnboardingDrafts =
       $LocalOnboardingDraftsTable(this);
   late final $UserDocumentsTable userDocuments = $UserDocumentsTable(this);
+  late final $LocalSyncStatesTable localSyncStates = $LocalSyncStatesTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7999,6 +8319,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncOutboxEntries,
     localOnboardingDrafts,
     userDocuments,
+    localSyncStates,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13433,6 +13754,7 @@ typedef $$WorkoutSetLogsTableProcessedTableManager =
     >;
 typedef $$SyncOutboxEntriesTableCreateCompanionBuilder =
     SyncOutboxEntriesCompanion Function({
+      Value<int?> baseRemoteRevision,
       Value<String?> userId,
       required String operationId,
       required String entityType,
@@ -13451,6 +13773,7 @@ typedef $$SyncOutboxEntriesTableCreateCompanionBuilder =
     });
 typedef $$SyncOutboxEntriesTableUpdateCompanionBuilder =
     SyncOutboxEntriesCompanion Function({
+      Value<int?> baseRemoteRevision,
       Value<String?> userId,
       Value<String> operationId,
       Value<String> entityType,
@@ -13477,6 +13800,11 @@ class $$SyncOutboxEntriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get baseRemoteRevision => $composableBuilder(
+    column: $table.baseRemoteRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnFilters(column),
@@ -13557,6 +13885,11 @@ class $$SyncOutboxEntriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get baseRemoteRevision => $composableBuilder(
+    column: $table.baseRemoteRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnOrderings(column),
@@ -13637,6 +13970,11 @@ class $$SyncOutboxEntriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get baseRemoteRevision => $composableBuilder(
+    column: $table.baseRemoteRevision,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get userId =>
       $composableBuilder(column: $table.userId, builder: (column) => column);
 
@@ -13736,6 +14074,7 @@ class $$SyncOutboxEntriesTableTableManager
               ),
           updateCompanionCallback:
               ({
+                Value<int?> baseRemoteRevision = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
                 Value<String> operationId = const Value.absent(),
                 Value<String> entityType = const Value.absent(),
@@ -13752,6 +14091,7 @@ class $$SyncOutboxEntriesTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxEntriesCompanion(
+                baseRemoteRevision: baseRemoteRevision,
                 userId: userId,
                 operationId: operationId,
                 entityType: entityType,
@@ -13770,6 +14110,7 @@ class $$SyncOutboxEntriesTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int?> baseRemoteRevision = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
                 required String operationId,
                 required String entityType,
@@ -13786,6 +14127,7 @@ class $$SyncOutboxEntriesTableTableManager
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => SyncOutboxEntriesCompanion.insert(
+                baseRemoteRevision: baseRemoteRevision,
                 userId: userId,
                 operationId: operationId,
                 entityType: entityType,
@@ -14425,6 +14767,183 @@ typedef $$UserDocumentsTableProcessedTableManager =
       UserDocument,
       PrefetchHooks Function()
     >;
+typedef $$LocalSyncStatesTableCreateCompanionBuilder =
+    LocalSyncStatesCompanion Function({
+      required String userId,
+      Value<int> cursor,
+      Value<bool> blocked,
+      Value<int> rowid,
+    });
+typedef $$LocalSyncStatesTableUpdateCompanionBuilder =
+    LocalSyncStatesCompanion Function({
+      Value<String> userId,
+      Value<int> cursor,
+      Value<bool> blocked,
+      Value<int> rowid,
+    });
+
+class $$LocalSyncStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSyncStatesTable> {
+  $$LocalSyncStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get blocked => $composableBuilder(
+    column: $table.blocked,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSyncStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSyncStatesTable> {
+  $$LocalSyncStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get blocked => $composableBuilder(
+    column: $table.blocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSyncStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSyncStatesTable> {
+  $$LocalSyncStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<int> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<bool> get blocked =>
+      $composableBuilder(column: $table.blocked, builder: (column) => column);
+}
+
+class $$LocalSyncStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSyncStatesTable,
+          LocalSyncState,
+          $$LocalSyncStatesTableFilterComposer,
+          $$LocalSyncStatesTableOrderingComposer,
+          $$LocalSyncStatesTableAnnotationComposer,
+          $$LocalSyncStatesTableCreateCompanionBuilder,
+          $$LocalSyncStatesTableUpdateCompanionBuilder,
+          (
+            LocalSyncState,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalSyncStatesTable,
+              LocalSyncState
+            >,
+          ),
+          LocalSyncState,
+          PrefetchHooks Function()
+        > {
+  $$LocalSyncStatesTableTableManager(
+    _$AppDatabase db,
+    $LocalSyncStatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSyncStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSyncStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSyncStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<int> cursor = const Value.absent(),
+                Value<bool> blocked = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSyncStatesCompanion(
+                userId: userId,
+                cursor: cursor,
+                blocked: blocked,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                Value<int> cursor = const Value.absent(),
+                Value<bool> blocked = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSyncStatesCompanion.insert(
+                userId: userId,
+                cursor: cursor,
+                blocked: blocked,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSyncStatesTable, LocalSyncState>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalSyncStatesTable,
+                    LocalSyncState
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSyncStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSyncStatesTable,
+      LocalSyncState,
+      $$LocalSyncStatesTableFilterComposer,
+      $$LocalSyncStatesTableOrderingComposer,
+      $$LocalSyncStatesTableAnnotationComposer,
+      $$LocalSyncStatesTableCreateCompanionBuilder,
+      $$LocalSyncStatesTableUpdateCompanionBuilder,
+      (
+        LocalSyncState,
+        BaseReferences<_$AppDatabase, $LocalSyncStatesTable, LocalSyncState>,
+      ),
+      LocalSyncState,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14454,4 +14973,6 @@ class $AppDatabaseManager {
       $$LocalOnboardingDraftsTableTableManager(_db, _db.localOnboardingDrafts);
   $$UserDocumentsTableTableManager get userDocuments =>
       $$UserDocumentsTableTableManager(_db, _db.userDocuments);
+  $$LocalSyncStatesTableTableManager get localSyncStates =>
+      $$LocalSyncStatesTableTableManager(_db, _db.localSyncStates);
 }

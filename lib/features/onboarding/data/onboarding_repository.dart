@@ -1,3 +1,4 @@
+import 'package:liftflow/core/data/local_account_status.dart';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -194,6 +195,7 @@ class OnboardingRepository {
       });
 
   Future<void> _write(String userId, OnboardingRecord record) async {
+    await ensureLocalAccountActive(database,userId);
     await database
         .into(database.localOnboardingDrafts)
         .insertOnConflictUpdate(

@@ -1,3 +1,4 @@
+import 'package:liftflow/features/sync/application/sync_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/app/router/app_router.dart';
@@ -10,6 +11,7 @@ class LiftFlowApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(reminderStateProvider);
+    ref.watch(syncControllerProvider);
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'LiftFlow',

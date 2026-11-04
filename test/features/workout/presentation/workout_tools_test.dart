@@ -158,4 +158,47 @@ void main() {
     controller.dispose();
     await db.close();
   });
+  testWidgets(
+    'pound logging increments displayed pounds while storing canonical kilograms',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final store = DriftWorkoutStore(
+        database: db,
+        seedDevelopmentFixture: false,
+      );
+      final initial = await store.startSession(
+        buildDevelopmentWorkoutFixture(DateTime.now()),
+      );
+      final controller = WorkoutSessionController(
+        initialState: initial,
+        repository: store,
+        enableHaptics: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: ActiveWorkoutScreen(controller: controller, imperial: true),
+        ),
+      );
+      expect(find.text('132.3 lb'), findsWidgets);
+      await tester.tap(find.text('+2.5'));
+      await tester.pumpAndSettle();
+      expect(
+        controller.state.currentWeightKg,
+        closeTo(60 + 2.5 / 2.20462262185, 0.0000001),
+      );
+      await tester.tap(find.text('Complete Set'));
+      await tester.pumpAndSettle();
+      expect(
+        (await store.loadSession(initial.sessionId))
+            .completedSets
+            .single
+            .weightKg,
+        closeTo(60 + 2.5 / 2.20462262185, 0.0000001),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await db.close();
+    },
+  );
 }

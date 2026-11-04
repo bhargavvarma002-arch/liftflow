@@ -8,6 +8,13 @@ This is a development setup. The complete app and hosted integrations remain in 
 4. Configure RevenueCat and platform store products/test accounts. Add only the RevenueCat public Android/iOS SDK keys to the ignored app configuration. Set the server-only RevenueCat secret API key, entitlement ID and webhook authorization in the Supabase project secret store. Never put those secrets, the database password or a service-role key in app configuration, GitHub, screenshots or chat. Follow `supabase/README.md` for migration/function review and deployment prerequisites.
 5. Install with `flutter pub get --enforce-lockfile`. Run `flutter analyze --no-pub`; `flutter test --no-pub --concurrency=1` runs all tests. Existing reference images were produced on Windows, so three Linux golden cases differ; CI runs the complete suite on Windows. Build Android with `flutter build apk --debug --no-pub`; this creates an unsigned-for-release debug artifact, not a store submission.
 6. Isolated backend checks: `node --test supabase/tests/functions/*.test.mjs`, and the PostgreSQL commands in `.github/workflows/flutter.yml`. Those tests use disposable database/auth stubs and do not prove hosted Supabase behavior. Never execute their bootstrap against a real project. Deploy migrations/functions only to the approved target after review and explicit deployment approval.
-7. With all services configured, verify Google/Apple sign-in and callbacks, onboarding, offline workout/restart, account isolation, checkout/restore/cancel/expiry and real store sandbox behavior on devices. Planned cloud sync and other incomplete features must not be advertised as complete.
+7. With all services configured, verify Google/Apple sign-in and callbacks, onboarding, offline workout/restart, account isolation, checkout/restore/cancel/expiry and real store sandbox behavior on devices. Sync restore/conflicts and deletion must be accepted against an isolated real project on two devices before being advertised as verified.
 
 Local reminders use the device time zone and inexact Android scheduling, so delivery can be delayed by battery settings. Permission is requested only when the user enables a reminder day. Sign-out/account changes clear the prior schedule; native behavior, reboot rescheduling, DST and photo-library permission must be checked on Android/iOS devices. The Flutter tests exercise scheduling logic and denied permissions with doubles, not native delivery.
+
+The client currently upgrades SQLite to schema 5. Hosted setup still uses the
+three checked-in SQL migrations in order. Deploy `entitlement`,
+`revenuecat-webhook`, `ai-coach` and `delete-account` only after project review
+and deployment approval. Account deletion requires signing out/in within the
+last ten minutes, exact DELETE confirmation and an online server response.
+`.env.example` documents variable names; it is not loaded or bundled by Flutter.

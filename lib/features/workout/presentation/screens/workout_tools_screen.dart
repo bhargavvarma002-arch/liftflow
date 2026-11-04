@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liftflow/core/formatting/weight_formatter.dart';
 import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:liftflow/features/workout/application/workout_session_controller.dart';
 import 'package:liftflow/features/workout/data/local/drift_workout_store.dart';
@@ -14,9 +15,11 @@ class WorkoutToolsScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.store,
+    this.imperial = false,
   });
   final WorkoutSessionController controller;
   final DriftWorkoutStore store;
+  final bool imperial;
   @override
   State<WorkoutToolsScreen> createState() => _WorkoutToolsScreenState();
 }
@@ -270,7 +273,7 @@ class _WorkoutToolsScreenState extends State<WorkoutToolsScreen> {
                   '${state.plan.exercises.firstWhere((e) => e.prescriptionId == set.sessionExerciseId).name} · Set ${set.setNumber}',
                 ),
                 subtitle: Text(
-                  '${set.weightKg} kg × ${set.reps} · ${setTypeLabel(set.setType)}',
+                  '${formatWeight(set.weightKg, imperial: widget.imperial)} × ${set.reps} · ${setTypeLabel(set.setType)}',
                 ),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: available
@@ -279,6 +282,7 @@ class _WorkoutToolsScreenState extends State<WorkoutToolsScreen> {
                           context,
                           set,
                           userId: widget.store.userId,
+                          imperial: widget.imperial,
                         );
                         if (edited == null || !mounted) return;
                         await _change(

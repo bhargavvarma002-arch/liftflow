@@ -35,3 +35,7 @@ final workoutSessionRepositoryProvider = Provider<WorkoutSessionRepository>(
 final syncOutboxRepositoryProvider = Provider<SyncOutboxRepository>(
   (ref) => ref.watch(driftWorkoutStoreProvider),
 );
+
+final savedWorkoutPlansProvider = StreamProvider(
+  (ref) => ref.watch(driftWorkoutStoreProvider).watchPlans(),
+);

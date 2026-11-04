@@ -1,3 +1,6 @@
+import 'package:liftflow/features/sync/presentation/sync_screen.dart';
+import 'package:liftflow/features/privacy/presentation/delete_account_screen.dart';
+import 'package:liftflow/features/plans/presentation/routine_editor_screen.dart';
 import 'package:liftflow/features/settings/application/settings_providers.dart';
 import 'package:liftflow/features/settings/data/local_reminders.dart';
 import 'package:liftflow/features/settings/domain/app_preferences.dart';
@@ -235,6 +238,24 @@ void main() {
         title: 'Workout complete',
         metrics: {'sets': '12', 'volume': '640 kg'},
       ),
+      emptyDb,
+      empty,
+    );
+    await capture(
+      '17_sync_unconfigured_fixture',
+      const SyncScreen(),
+      emptyDb,
+      empty,
+    );
+    await capture(
+      '18_delete_account_fixture',
+      const DeleteAccountScreen(),
+      emptyDb,
+      empty,
+    );
+    await capture(
+      '19_routine_editor_fixture',
+      RoutineEditorScreen(plan: buildDevelopmentWorkoutFixture(DateTime.now())),
       emptyDb,
       empty,
     );

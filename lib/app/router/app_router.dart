@@ -1,3 +1,5 @@
+import 'package:liftflow/features/onboarding/application/onboarding_controller.dart';
+import 'package:liftflow/features/sync/application/sync_controller.dart';
 import 'package:liftflow/features/settings/application/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -86,6 +88,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 repository: ref.watch(workoutRepositoryProvider),
                 sessionRepository: ref.watch(workoutSessionRepositoryProvider),
                 clock: ref.watch(workoutClockProvider),
+                imperial:
+                    ref
+                        .watch(onboardingControllerProvider)
+                        .asData
+                        ?.value
+                        .record
+                        .draft
+                        .units ==
+                    'imperial',
+                plansEpoch:
+                    ref
+                        .watch(savedWorkoutPlansProvider)
+                        .asData
+                        ?.value
+                        .map((p) => p.id)
+                        .join(',')
+                        .hashCode ??
+                    0,
+                syncEpoch:
+                    ref.watch(syncControllerProvider).asData?.value.epoch ?? 0,
                 enableHaptics:
                     ref.watch(appPreferencesProvider).asData?.value.haptics ??
                     true,

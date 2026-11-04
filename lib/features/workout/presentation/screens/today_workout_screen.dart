@@ -27,6 +27,9 @@ class TodayWorkoutScreen extends StatefulWidget {
     this.enableHaptics = true,
     this.allowQuickWorkout = false,
     this.accountId,
+    this.syncEpoch = 0,
+    this.plansEpoch = 0,
+    this.imperial = false,
   });
 
   final WorkoutRepository repository;
@@ -35,6 +38,9 @@ class TodayWorkoutScreen extends StatefulWidget {
   final bool allowQuickWorkout;
   final bool enableHaptics;
   final String? accountId;
+  final int syncEpoch;
+  final int plansEpoch;
+  final bool imperial;
 
   @override
   State<TodayWorkoutScreen> createState() => _TodayWorkoutScreenState();
@@ -46,6 +52,8 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
   bool _isLoading = true;
   String? _loadError;
   int _generation = 0;
+  bool _workoutOpen = false;
+  bool _reloadOnReturn = false;
 
   @override
   void initState() {
@@ -64,6 +72,13 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
       _sessionController = null;
       _plan = null;
       unawaited(_loadLocalState());
+    } else if (oldWidget.syncEpoch != widget.syncEpoch ||
+        oldWidget.plansEpoch != widget.plansEpoch) {
+      if (_workoutOpen) {
+        _reloadOnReturn = true;
+      } else {
+        unawaited(_loadLocalState());
+      }
     }
   }
 
@@ -178,19 +193,27 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
       return;
     }
     final activeController = controller;
+    _workoutOpen = true;
     await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute(
         builder: (_) => _forAccount(
           ActiveWorkoutScreen(
             controller: activeController,
             allowEditing: widget.allowQuickWorkout,
+            imperial: widget.imperial,
           ),
           account,
         ),
       ),
     );
 
+    _workoutOpen = false;
     if (!mounted || generation != _generation) {
+      return;
+    }
+    if (_reloadOnReturn) {
+      _reloadOnReturn = false;
+      await _loadLocalState();
       return;
     }
     if (activeController.state.status != WorkoutSessionStatus.active) {

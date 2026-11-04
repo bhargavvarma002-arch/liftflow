@@ -18,11 +18,13 @@ class WorkoutSummaryScreen extends StatelessWidget {
     required this.summary,
     this.allowSharing = false,
     this.userId,
+    this.imperial = false,
   });
 
   final WorkoutSummary summary;
   final bool allowSharing;
   final String? userId;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -44,8 +46,10 @@ class WorkoutSummaryScreen extends StatelessWidget {
                           title: 'Workout complete',
                           metrics: {
                             'sets': '${summary.completedSetCount}',
-                            'volume':
-                                '${summary.totalVolumeKg.toStringAsFixed(0)} kg',
+                            'volume': formatVolume(
+                              summary.totalVolumeKg,
+                              imperial: imperial,
+                            ),
                             'duration': formatDuration(summary.duration),
                           },
                         );
@@ -104,7 +108,10 @@ class WorkoutSummaryScreen extends StatelessWidget {
                     children: [
                       SummaryMetric(
                         icon: CupertinoIcons.chart_bar_alt_fill,
-                        value: formatVolume(summary.totalVolumeKg),
+                        value: formatVolume(
+                          summary.totalVolumeKg,
+                          imperial: imperial,
+                        ),
                         label: 'Volume',
                       ),
                       const SizedBox(width: 10),
@@ -143,6 +150,7 @@ class WorkoutSummaryScreen extends StatelessWidget {
                         ) ...[
                           _ExerciseSummaryRow(
                             exercise: summary.exercises[index],
+                            imperial: imperial,
                           ),
                           if (index < summary.exercises.length - 1)
                             const Divider(height: 1),
@@ -177,6 +185,7 @@ class WorkoutSummaryScreen extends StatelessWidget {
                           ) ...[
                             _NextWorkoutRow(
                               preview: summary.nextWorkout[index],
+                              imperial: imperial,
                             ),
                             if (index < summary.nextWorkout.length - 1)
                               const Divider(
@@ -228,9 +237,10 @@ class WorkoutSummaryScreen extends StatelessWidget {
 }
 
 class _ExerciseSummaryRow extends StatelessWidget {
-  const _ExerciseSummaryRow({required this.exercise});
+  const _ExerciseSummaryRow({required this.exercise, required this.imperial});
 
   final ExerciseSummary exercise;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +270,7 @@ class _ExerciseSummaryRow extends StatelessWidget {
             ),
           ),
           Text(
-            formatVolume(exercise.volumeKg),
+            formatVolume(exercise.volumeKg, imperial: imperial),
             style: const TextStyle(
               color: AppColors.navy,
               fontWeight: FontWeight.w700,
@@ -273,9 +283,10 @@ class _ExerciseSummaryRow extends StatelessWidget {
 }
 
 class _NextWorkoutRow extends StatelessWidget {
-  const _NextWorkoutRow({required this.preview});
+  const _NextWorkoutRow({required this.preview, required this.imperial});
 
   final NextExercisePreview preview;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +311,7 @@ class _NextWorkoutRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          formatWeight(preview.nextWeightKg),
+          formatWeight(preview.nextWeightKg, imperial: imperial),
           style: const TextStyle(
             color: AppColors.blue,
             fontSize: 16,

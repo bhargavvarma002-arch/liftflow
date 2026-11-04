@@ -213,6 +213,7 @@ class WorkoutSetLogs extends Table {
 }
 
 class SyncOutboxEntries extends Table {
+  IntColumn get baseRemoteRevision => integer().nullable()();
   TextColumn get userId => text().nullable()();
   TextColumn get operationId => text()();
   TextColumn get entityType => text()();
@@ -266,6 +267,15 @@ class UserDocuments extends Table {
   Set<Column<Object>> get primaryKey => {userId, kind, id};
 }
 
+/// Local sync metadata is never exported or sent as a user document.
+class LocalSyncStates extends Table {
+  TextColumn get userId => text()();
+  IntColumn get cursor => integer().withDefault(const Constant(0))();
+  BoolColumn get blocked => boolean().withDefault(const Constant(false))();
+  @override
+  Set<Column<Object>> get primaryKey => {userId};
+}
+
 @DriftDatabase(
   tables: [
     ExerciseCatalogEntries,
@@ -279,6 +289,7 @@ class UserDocuments extends Table {
     SyncOutboxEntries,
     LocalOnboardingDrafts,
     UserDocuments,
+    LocalSyncStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -287,7 +298,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -392,6 +403,20 @@ class AppDatabase extends _$AppDatabase {
           "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_documents'",
         ).getSingleOrNull();
         if (existing == null) await migrator.createTable(userDocuments);
+      }
+      if (from < 5) {
+        await _addColumnIfMissing(
+          'syncOutboxEntries',
+          'baseRemoteRevision',
+          () => migrator.addColumn(
+            syncOutboxEntries,
+            syncOutboxEntries.baseRemoteRevision,
+          ),
+        );
+        final exists = await customSelect(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'local_sync_states'",
+        ).getSingleOrNull();
+        if (exists == null) await migrator.createTable(localSyncStates);
       }
     },
     beforeOpen: (details) async {

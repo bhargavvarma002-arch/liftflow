@@ -25,10 +25,12 @@ class ActiveWorkoutScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.allowEditing = false,
+    this.imperial = false,
   });
 
   final WorkoutSessionController controller;
   final bool allowEditing;
+  final bool imperial;
 
   @override
   State<ActiveWorkoutScreen> createState() => _ActiveWorkoutScreenState();
@@ -89,6 +91,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
           final screen = WorkoutSummaryScreen(
             summary: summary,
             allowSharing: widget.allowEditing,
+            imperial: widget.imperial,
             userId: store is DriftWorkoutStore ? store.userId : null,
           );
           return store is DriftWorkoutStore && store.userId != null
@@ -119,6 +122,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
           final tools = WorkoutToolsScreen(
             controller: widget.controller,
             store: store,
+            imperial: widget.imperial,
           );
           return store.userId == null
               ? tools
@@ -151,6 +155,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
         weightKg: state.currentWeightKg,
         completedAt: DateTime.now(),
       ),
+      imperial: widget.imperial,
       userId: store is DriftWorkoutStore ? store.userId : null,
     );
     if (edited == null || !mounted) return;
@@ -221,7 +226,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        '${exercise.targetSets} sets × ${exercise.targetReps} reps at ${formatWeight(exercise.targetWeightKg)}',
+                        '${exercise.targetSets} sets × ${exercise.targetReps} reps at ${formatWeight(exercise.targetWeightKg, imperial: widget.imperial)}',
                         style: Theme.of(context).textTheme.bodyLarge
                             ?.copyWith(color: AppColors.secondaryText),
                       ),
@@ -233,6 +238,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                       ) ...[
                         SetLoggingRow(
                           setNumber: setIndex + 1,
+                          imperial: widget.imperial,
+                          isExternalLoad: exercise.isExternalLoad,
                           targetReps: exercise.targetReps,
                           targetWeightKg: exercise.targetWeightKg,
                           isCurrent: setIndex == state.activeSetIndex,
@@ -249,13 +256,18 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                         builder: (context, constraints) {
                           final weightAdjuster = ValueAdjuster(
                             label: 'Weight',
-                            value: formatWeight(state.currentWeightKg),
+                            value: formatWeight(
+                              state.currentWeightKg,
+                              imperial: widget.imperial,
+                            ),
                             decrementLabel: '−2.5',
                             incrementLabel: '+2.5',
-                            onDecrement: () =>
-                                widget.controller.adjustWeight(-2.5),
-                            onIncrement: () =>
-                                widget.controller.adjustWeight(2.5),
+                            onDecrement: () => widget.controller.adjustWeight(
+                              -2.5 / (widget.imperial ? 2.20462262185 : 1),
+                            ),
+                            onIncrement: () => widget.controller.adjustWeight(
+                              2.5 / (widget.imperial ? 2.20462262185 : 1),
+                            ),
                           );
                           final repsAdjuster = ValueAdjuster(
                             label: 'Reps',

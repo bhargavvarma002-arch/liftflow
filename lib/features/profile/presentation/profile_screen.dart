@@ -1,3 +1,5 @@
+import 'package:liftflow/features/privacy/presentation/delete_account_screen.dart';
+import 'package:liftflow/features/sync/presentation/sync_screen.dart';
 import 'package:liftflow/features/body/presentation/body_metrics_screen.dart';
 import 'package:liftflow/features/settings/presentation/settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -150,6 +152,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               const SizedBox(height: 16),
               OutlinedButton(
+                onPressed: () => _open(const SyncScreen()),
+                child: const Text('Cloud synchronization'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
                 onPressed: () => _open(const BodyMetricsScreen()),
                 child: const Text('Body weight'),
               ),
@@ -182,6 +189,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               OutlinedButton(
                 onPressed: () => _open(const AiCoachScreen()),
                 child: const Text('Training guidance'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const DeleteAccountScreen()),
+                child: const Text('Delete account'),
               ),
               const SizedBox(height: 12),
               FilledButton.tonal(

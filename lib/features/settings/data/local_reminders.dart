@@ -99,6 +99,23 @@ class NativeReminderGateway implements ReminderGateway {
     for (var day = 1; day <= 7; day++) {
       await plugin.cancel(id: 100 + day);
     }
+    if (preferences.reminderDays.isNotEmpty) {
+      final allowed = defaultTargetPlatform == TargetPlatform.android
+          ? await plugin
+                    .resolvePlatformSpecificImplementation<
+                      AndroidFlutterLocalNotificationsPlugin
+                    >()
+                    ?.areNotificationsEnabled() ??
+                false
+          : (await plugin
+                        .resolvePlatformSpecificImplementation<
+                          IOSFlutterLocalNotificationsPlugin
+                        >()
+                        ?.checkPermissions())
+                    ?.isEnabled ??
+                false;
+      if (!allowed) throw StateError('Notification permission is required.');
+    }
     for (final day in preferences.reminderDays) {
       await plugin.zonedSchedule(
         id: 100 + day,

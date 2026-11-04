@@ -98,12 +98,11 @@ Backend credentials (database password, secret/service-role keys, personal
 access tokens) belong only in protected dashboard/deployment/CI secret storage.
 Do not include them in dart-defines, `.env` assets, app bundles or logs. Public
 publishable keys rely on RLS and the write restrictions above; hiding them is
-not an authorization strategy. No AI API key is required for this phase.
+not an authorization strategy. An optional AI provider key is required only for live server-side AI; rules-based fallback works without it.
 
 ## Local migration
 
-Drift schema version **3** adds `local_onboarding_drafts`. The Phase 2 workout,
-session, set and sync-outbox tables are unchanged. Local payloads and revisions
+Drift schema version **3** added `local_onboarding_drafts`; schema **4** added account ownership and richer workout data; schema **5** adds a durable upload CAS base, per-account pull cursor and local deletion marker. Existing workout values are retained by additive upgrades. Local payloads and revisions
 are keyed by authenticated user ID; local and server revisions are separate to
 avoid confusing offline edits with server compare-and-swap revisions. Existing
 unowned workouts remain on disk and are not silently claimed by whichever user
@@ -156,3 +155,31 @@ the checked-in curated catalog, not custom exercises. Workout-history summaries
 return general rules until real validated history is supported. Suggestions do
 not automatically change a plan. Safety and clinical boundaries still require
 review and real-world acceptance testing.
+
+## Sync client and account deletion
+
+The native sync client calls `apply_sync_operation` with the authenticated user's
+bearer token, then `pull_sync_changes` in cursor order. Each operation's CAS base
+is saved before sending so restart/lost-response retries reuse the exact request.
+An acknowledgement never discards a newer local edit. Document revision, native
+projection and pull cursor commit together. Local active workouts cannot be
+automatically replaced. Concurrent edits require an explicit choice, checked
+against the cloud revision the user reviewed; immutable plan versions and
+completed-workout status remain protected. Ownerless Phase 2 rows are never
+uploaded or claimed. Local two-database tests do not establish hosted behavior.
+
+`delete-account` is a JWT-authenticated function with its own server-side `/user`
+verification and a ten-minute recent-sign-in requirement. It accepts only
+`{"confirmation":"DELETE"}` and derives the UUID from the verified user; the
+client cannot choose a target. The service key invokes GoTrue Admin deletion,
+which cascades through the checked-in user-owned SQL tables. Review and deploy
+this function only to the approved project, together with the reviewed migrations
+and other functions. No deletion was performed against a real account here.
+
+After confirmed deletion, the app removes that UUID's native data and secure
+entitlement cache, cancels its reminders and signs out if it is still the current
+account. A persistent local marker rejects delayed writes/imports. Other local
+accounts and unassigned Phase 2 data are retained. Deletion does not cancel a
+store subscription or delete a Google/Apple account. Configure real support/legal
+URLs and retention policy, verify provider billing retention, test cleanup on all
+devices and test lost-response recovery before release.

@@ -1,3 +1,5 @@
+import 'package:liftflow/core/data/local_account_status.dart';
+
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -137,6 +139,7 @@ class UserDocumentStore {
       throw ArgumentError('Document exceeds the sync size limit.');
     }
     return database.transaction(() async {
+      await ensureLocalAccountActive(database, userId);
       final previous = await get(kind, id);
       final revision = (previous?.revision ?? 0) + 1;
       final now = DateTime.now().toUtc();
@@ -236,6 +239,7 @@ class UserDocumentStore {
     required int revision,
     required bool deleted,
   }) => database.transaction(() async {
+    await ensureLocalAccountActive(database, userId);
     if (!kinds.contains(kind) || revision < 1) {
       throw ArgumentError('Invalid sync record.');
     }

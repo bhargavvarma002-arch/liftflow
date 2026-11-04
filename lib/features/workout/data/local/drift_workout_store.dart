@@ -1,3 +1,11 @@
+import 'package:liftflow/features/settings/domain/app_preferences.dart';
+import 'package:liftflow/features/body/domain/body_measurement.dart';
+import 'package:liftflow/features/exercises/domain/exercise_definition.dart'
+    as catalog;
+import 'package:liftflow/core/data/local_account_status.dart';
+import 'package:liftflow/features/sync/data/sync_transport.dart';
+import 'package:liftflow/features/sync/data/sync_snapshot.dart';
+
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -605,8 +613,12 @@ class DriftWorkoutStore
         ),
     ];
     final plan = WorkoutPlan(
-      id: version?.id ?? 'session-${session.id}',
-      planId: version?.planId ?? 'session-${session.id}',
+      id:
+          version?.id ??
+          const Uuid().v5(Namespace.url.value, 'session:${session.id}:plan'),
+      planId:
+          version?.planId ??
+          const Uuid().v5(Namespace.url.value, 'session:${session.id}:plan'),
       version: version?.versionNumber ?? 1,
       name: session.name == 'Workout'
           ? (version?.name ?? 'Workout')
@@ -671,6 +683,7 @@ class DriftWorkoutStore
   }
 
   Future<WorkoutSession> _requiredSession(String id) async {
+    if (userId != null) await ensureLocalAccountActive(_database, userId!);
     final session =
         await (_database.select(_database.workoutSessions)..where(
               (table) =>
@@ -830,13 +843,21 @@ class DriftWorkoutStore
                 (t) => OrderingTerm.desc(t.versionNumber),
               ]))
             .get();
-    return Future.wait(versions.map(_loadPlanVersion));
+    final visible = <WorkoutPlanVersion>[];
+    for (final version in versions) {
+      final document = await documents?.get('plan', version.id);
+      if (document?.deleted != true) visible.add(version);
+    }
+    return Future.wait(visible.map(_loadPlanVersion));
   }
 
-  Stream<List<WorkoutPlan>> watchPlans() =>
-      (_database.select(_database.workoutPlanVersions))
-          .watch()
-          .asyncMap((_) => listPlans());
+  Stream<List<WorkoutPlan>> watchPlans() => _database
+      .customSelect(
+        'SELECT 1 FROM workout_plan_versions UNION ALL SELECT 1 FROM user_documents',
+        readsFrom: {_database.workoutPlanVersions, _database.userDocuments},
+      )
+      .watch()
+      .asyncMap((_) => listPlans());
 
   Future<void> savePlan(WorkoutPlan plan) => _database.transaction(() async {
     final inserted = await _savePlanRows(plan);
@@ -854,6 +875,7 @@ class DriftWorkoutStore
   }
 
   Future<bool> _savePlanRows(WorkoutPlan plan) async {
+    if (userId != null) await ensureLocalAccountActive(_database, userId!);
     if (plan.exercises.isEmpty ||
         plan.exercises.length > 60 ||
         plan.name.trim().isEmpty) {
@@ -1426,6 +1448,278 @@ class DriftWorkoutStore
     return _loadSession(state.sessionId);
   }
 
+  /// Projects a validated cloud snapshot without creating another outbox write.
+  /// The caller commits this together with its document revision and cursor.
+  Future<void> projectRemote(
+    RemoteSyncRecord record, {
+    required bool explicitChoice,
+  }) => _database.transaction(
+    () => _projectRemote(record, explicitChoice: explicitChoice),
+  );
+
+  Future<void> _projectRemote(
+    RemoteSyncRecord record, {
+    required bool explicitChoice,
+  }) async {
+    if (userId == null) {
+      throw StateError('Sign in before restoring cloud data.');
+    }
+    await ensureLocalAccountActive(_database, userId!);
+    if (!SnapshotReader.uuid.hasMatch(record.id)) {
+      throw const FormatException('Invalid snapshot ID.');
+    }
+    if (!record.deleted) {
+      if (record.kind == 'settings') AppPreferences.fromJson(record.payload);
+      if (record.kind == 'body') BodyMeasurement.fromJson(record.payload);
+      if (record.kind == 'custom_exercise') {
+        final definition = catalog.ExerciseDefinition.fromJson(
+          record.payload,
+          isCustom: true,
+        );
+        if (definition.id != record.id) {
+          throw const FormatException('Mismatched custom exercise ID.');
+        }
+      }
+    }
+    if (record.kind == 'plan') {
+      if (record.deleted) {
+        return; // Retain immutable snapshots referenced by history.
+      }
+      final plan = SnapshotReader(record.payload).plan();
+      if (plan.id != record.id) {
+        throw const FormatException('Mismatched plan identity.');
+      }
+      await _savePlanRows(plan);
+      return;
+    }
+    if (record.kind != 'workout') return;
+    final current = await (_database.select(
+      _database.workoutSessions,
+    )..where((t) => t.id.equals(record.id))).getSingleOrNull();
+    if (current != null && current.userId != userId) {
+      throw StateError('Snapshot identity belongs to another account.');
+    }
+    if (!explicitChoice && current?.status == 'active') {
+      throw DocumentConflict(record.kind, record.id);
+    }
+    if (record.deleted) {
+      if (current != null) {
+        await (_database.update(_database.workoutSessions)
+              ..where((t) => t.id.equals(record.id) & t.userId.equals(userId!)))
+            .write(WorkoutSessionsCompanion(deletedAt: Value(_clock())));
+      }
+      return;
+    }
+    final reader = SnapshotReader(record.payload);
+    if (reader.id('id') != record.id) {
+      throw const FormatException('Mismatched workout identity.');
+    }
+    final status = reader.text('status');
+    if (!['active', 'completed', 'abandoned'].contains(status)) {
+      throw const FormatException('Invalid workout status.');
+    }
+
+    if (['completed', 'abandoned'].contains(current?.status) &&
+        status == 'active') {
+      throw const FormatException(
+        'Completed workouts cannot reopen from a cloud update.',
+      );
+    }
+    if (status == 'active') {
+      final otherActive =
+          await (_database.select(_database.workoutSessions)
+                ..where(
+                  (t) =>
+                      _owner(t.userId) &
+                      t.status.equals('active') &
+                      t.deletedAt.isNull() &
+                      t.id.equals(record.id).not(),
+                )
+                ..limit(1))
+              .getSingleOrNull();
+      if (otherActive != null) throw DocumentConflict(record.kind, record.id);
+    }
+    final exercises = reader.rows('exercises', max: 60);
+    if (exercises.isEmpty) {
+      throw const FormatException('Empty workout snapshot.');
+    }
+    final ids = <String>{};
+    for (var i = 0; i < exercises.length; i++) {
+      final e = exercises[i];
+      if (!ids.add(e.id('id')) || e.integer('position', max: 59) != i) {
+        throw const FormatException('Invalid exercise order.');
+      }
+      final collision = await (_database.select(
+        _database.sessionExercises,
+      )..where((t) => t.id.equals(e.id('id')))).getSingleOrNull();
+      if (collision != null && collision.sessionId != record.id) {
+        throw StateError('Exercise identity belongs to another session.');
+      }
+      await _ensureCatalog(e.exercise());
+    }
+    final sets = reader.rows('sets');
+    final setIds = <String>{};
+    for (final set in sets) {
+      if (!setIds.add(set.id('id')) ||
+          !ids.contains(set.id('session_exercise_id')) ||
+          !exercises.any(
+            (e) =>
+                e.id('id') == set.id('session_exercise_id') &&
+                e.id('exercise_id') == set.id('exercise_id'),
+          )) {
+        throw const FormatException('Invalid set relationship.');
+      }
+      final collision = await (_database.select(
+        _database.workoutSetLogs,
+      )..where((t) => t.id.equals(set.id('id')))).getSingleOrNull();
+      if (collision != null && collision.sessionId != record.id) {
+        throw StateError('Set identity belongs to another session.');
+      }
+      WorkoutSetType.values.byName(set.text('set_type'));
+      _validateSet(
+        set.number('weight_kg', max: 1500).toDouble(),
+        set.integer('reps', max: 999),
+        rpe: (set.json['rpe'] as num?)?.toDouble(),
+        rir: (set.json['rir'] as num?)?.toDouble(),
+      );
+      set.date('completed_at');
+      set.integer('set_number', min: 1, max: 100);
+    }
+    final started = reader.date('started_at');
+    final completed = reader.optionalDate('completed_at');
+    if (status != 'active' &&
+        (completed == null || completed.isBefore(started))) {
+      throw const FormatException('Invalid completion time.');
+    }
+    final now = _clock();
+    String? linkedVersion;
+    final versionId = reader.json['plan_version_id'];
+    if (versionId is String) {
+      final version = await (_database.select(
+        _database.workoutPlanVersions,
+      )..where((t) => t.id.equals(versionId))).getSingleOrNull();
+      if (version != null) {
+        final root =
+            await (_database.select(
+                  _database.workoutPlans,
+                )..where((t) => t.id.equals(version.planId) & _owner(t.userId)))
+                .getSingleOrNull();
+        if (root != null) linkedVersion = versionId;
+      }
+    }
+    await _database
+        .into(_database.workoutSessions)
+        .insertOnConflictUpdate(
+          WorkoutSessionsCompanion.insert(
+            id: record.id,
+            userId: Value(userId),
+            name: Value(reader.text('name')),
+            notes: Value(reader.text('notes', fallback: '', max: 2000)),
+            planVersionId: Value(linkedVersion),
+            status: status,
+            startedAt: started,
+            completedAt: Value(completed),
+            timezoneOffsetMinutes: reader.integer(
+              'timezone_offset_minutes',
+              fallback: 0,
+              min: -840,
+              max: 840,
+            ),
+            activeExerciseIndex: Value(
+              reader.integer(
+                'active_exercise_index',
+                fallback: 0,
+                max: exercises.length - 1,
+              ),
+            ),
+            activeSetIndex: Value(
+              reader.integer('active_set_index', fallback: 0, max: 100),
+            ),
+            currentWeightKg: reader
+                .number('current_weight_kg', fallback: 0, max: 1500)
+                .toDouble(),
+            currentReps: reader.integer('current_reps', fallback: 8, max: 999),
+            restEndsAt: Value(reader.optionalDate('rest_ends_at')),
+            pausedAt: Value(reader.optionalDate('paused_at')),
+            pausedSeconds: Value(
+              reader.integer('paused_seconds', fallback: 0, max: 31536000),
+            ),
+            pausedRestSeconds: Value(
+              reader.json['paused_rest_seconds'] == null
+                  ? null
+                  : reader.integer('paused_rest_seconds', max: 3600),
+            ),
+            revision: Value((current?.revision ?? 0) + 1),
+            clientUpdatedAt: now,
+            deletedAt: const Value(null),
+          ),
+        );
+    await (_database.delete(
+      _database.workoutSetLogs,
+    )..where((t) => t.sessionId.equals(record.id))).go();
+    await (_database.delete(
+      _database.sessionExercises,
+    )..where((t) => t.sessionId.equals(record.id))).go();
+    for (final row in exercises) {
+      final e = row.exercise();
+      await _database
+          .into(_database.sessionExercises)
+          .insert(
+            SessionExercisesCompanion.insert(
+              id: e.prescriptionId!,
+              sessionId: record.id,
+              exerciseCatalogId: e.id,
+              position: row.integer('position'),
+              nameSnapshot: e.name,
+              targetWorkingSets: e.targetSets,
+              targetReps: e.targetReps,
+              targetWeightKg: e.targetWeightKg,
+              restSeconds: e.restDuration.inSeconds,
+              progressionIncrementKg: e.progressionIncrementKg,
+              createdAt: now,
+              isExternalLoad: Value(e.isExternalLoad),
+              skipped: Value(row.flag('skipped')),
+            ),
+          );
+    }
+    for (final row in sets) {
+      await _database
+          .into(_database.workoutSetLogs)
+          .insert(
+            WorkoutSetLogsCompanion.insert(
+              id: row.id('id'),
+              sessionId: record.id,
+              sessionExerciseId: row.id('session_exercise_id'),
+              exerciseCatalogId: row.id('exercise_id'),
+              setNumber: row.integer('set_number', min: 1, max: 100),
+              setType: row.text('set_type'),
+              targetWeightKg: row
+                  .number('target_weight_kg', fallback: 0, max: 1500)
+                  .toDouble(),
+              targetReps: row.integer('target_reps', fallback: 0, max: 999),
+              actualWeightKg: row.number('weight_kg', max: 1500).toDouble(),
+              actualReps: row.integer('reps', max: 999),
+              rpe: Value((row.json['rpe'] as num?)?.toDouble()),
+              rir: Value((row.json['rir'] as num?)?.toDouble()),
+              durationSeconds: Value(
+                row.json['duration_seconds'] == null
+                    ? null
+                    : row.integer('duration_seconds', max: 86400),
+              ),
+              distanceMeters: Value(
+                row.json['distance_meters'] == null
+                    ? null
+                    : row.number('distance_meters', max: 1000000).toDouble(),
+              ),
+              notes: Value(row.text('notes', fallback: '', max: 2000)),
+              completedAt: row.date('completed_at'),
+              deletedAt: Value(row.optionalDate('deleted_at')),
+              clientUpdatedAt: now,
+            ),
+          );
+    }
+  }
+
   Future<Map<String, dynamic>> exportData() async => {
     'schema_version': 1,
     'exported_at': _clock().toUtc().toIso8601String(),
@@ -1479,6 +1773,8 @@ class DriftWorkoutStore
     return {
       'id': s.id,
       'name': s.name,
+      'plan_version_id': s.planVersionId,
+      'timezone_offset_minutes': s.timezoneOffsetMinutes,
       'status': s.status,
       'started_at': s.startedAt.toUtc().toIso8601String(),
       'completed_at': s.completedAt?.toUtc().toIso8601String(),

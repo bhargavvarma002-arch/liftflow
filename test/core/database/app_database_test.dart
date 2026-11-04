@@ -6,7 +6,7 @@ import 'package:liftflow/core/database/app_database.dart';
 
 void main() {
   test(
-    'initializes the Phase 2 tables and account drafts at schema version 4',
+    'initializes the Phase 2 tables and account drafts at schema version 5',
     () async {
       final database = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(database.close);
@@ -21,7 +21,7 @@ void main() {
           .customSelect('PRAGMA user_version')
           .getSingle();
 
-      expect(version.read<int>('user_version'), 4);
+      expect(version.read<int>('user_version'), 5);
       expect(
         names,
         containsAll(<String>{
@@ -68,6 +68,34 @@ void main() {
         .getSingle();
 
     expect(outboxTable?.read<String>('name'), 'sync_outbox_entries');
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
+  });
+  test('version 4 upgrade retains queued operations and adds durable sync metadata', () async {
+    final directory = await Directory.systemTemp.createTemp('liftflow-v4-');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/v4.sqlite');
+    final previous = AppDatabase.forTesting(NativeDatabase(file));
+    await previous.customStatement(
+      "INSERT INTO sync_outbox_entries(operation_id,user_id,entity_type,entity_id,entity_revision,operation_kind,payload_json,created_at,updated_at) VALUES('operation','account-a','settings','settings-id',1,'upsert','{}',1,1)",
+    );
+    await previous.customStatement('DROP TABLE local_sync_states');
+    await previous.customStatement(
+      'ALTER TABLE sync_outbox_entries DROP COLUMN base_remote_revision',
+    );
+    await previous.customStatement('PRAGMA user_version = 4');
+    await previous.close();
+    final upgraded = AppDatabase.forTesting(NativeDatabase(file));
+    try {
+      final operations = await upgraded
+          .select(upgraded.syncOutboxEntries)
+          .get();
+      expect(operations.single.operationId, 'operation');
+      expect(operations.single.userId, 'account-a');
+      expect(operations.single.payloadJson, '{}');
+      expect(operations.single.baseRemoteRevision, isNull);
+      expect(await upgraded.select(upgraded.localSyncStates).get(), isEmpty);
+    } finally {
+      await upgraded.close();
+    }
   });
 }
