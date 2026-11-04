@@ -1069,6 +1069,7 @@ class DriftWorkoutStore
     double? rpe,
     double? rir,
     WorkoutSetType? setType,
+    bool clearEffort = false,
     int? durationSeconds,
     double? distanceMeters,
     String? notes,
@@ -1096,8 +1097,8 @@ class DriftWorkoutStore
         WorkoutSetLogsCompanion(
           actualWeightKg: Value(weightKg ?? row.actualWeightKg),
           actualReps: Value(reps ?? row.actualReps),
-          rpe: rpe == null ? const Value.absent() : Value(rpe),
-          rir: rir == null ? const Value.absent() : Value(rir),
+          rpe: rpe == null && !clearEffort ? const Value.absent() : Value(rpe),
+          rir: rir == null && !clearEffort ? const Value.absent() : Value(rir),
           setType: Value(setType?.name ?? row.setType),
           durationSeconds: durationSeconds == null
               ? const Value.absent()

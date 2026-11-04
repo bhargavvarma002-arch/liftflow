@@ -1,5 +1,7 @@
+import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liftflow/features/sharing/presentation/share_card_screen.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
 import 'package:liftflow/app/theme/app_spacing.dart';
 import 'package:liftflow/core/formatting/duration_formatter.dart';
@@ -11,9 +13,16 @@ import 'package:liftflow/features/workout/presentation/widgets/summary_metric.da
 enum WorkoutSummaryResult { done, undo }
 
 class WorkoutSummaryScreen extends StatelessWidget {
-  const WorkoutSummaryScreen({super.key, required this.summary});
+  const WorkoutSummaryScreen({
+    super.key,
+    required this.summary,
+    this.allowSharing = false,
+    this.userId,
+  });
 
   final WorkoutSummary summary;
+  final bool allowSharing;
+  final String? userId;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +31,33 @@ class WorkoutSummaryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        actions: allowSharing
+            ? [
+                IconButton(
+                  tooltip: 'Share workout',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) {
+                        final page = ShareCardScreen(
+                          title: 'Workout complete',
+                          metrics: {
+                            'sets': '${summary.completedSetCount}',
+                            'volume':
+                                '${summary.totalVolumeKg.toStringAsFixed(0)} kg',
+                            'duration': formatDuration(summary.duration),
+                          },
+                        );
+                        return userId == null
+                            ? page
+                            : AccountBoundScreen(userId: userId!, child: page);
+                      },
+                    ),
+                  ),
+                ),
+              ]
+            : null,
         title: const Text(
           'Workout Complete',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -114,37 +150,44 @@ class WorkoutSummaryScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xLarge),
-                  Text(
-                    'Next workout preview',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Simple, explainable progression based on today.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.paleBlue,
-                      borderRadius: BorderRadius.circular(20),
+                  if (summary.nextWorkout.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xLarge),
+                    Text(
+                      'Next workout preview',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    child: Column(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < summary.nextWorkout.length;
-                          index++
-                        ) ...[
-                          _NextWorkoutRow(preview: summary.nextWorkout[index]),
-                          if (index < summary.nextWorkout.length - 1)
-                            const Divider(height: 25, color: Color(0xFFCFE1F7)),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Simple, explainable progression based on today.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: AppColors.paleBlue,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < summary.nextWorkout.length;
+                            index++
+                          ) ...[
+                            _NextWorkoutRow(
+                              preview: summary.nextWorkout[index],
+                            ),
+                            if (index < summary.nextWorkout.length - 1)
+                              const Divider(
+                                height: 25,
+                                color: Color(0xFFCFE1F7),
+                              ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

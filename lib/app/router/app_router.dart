@@ -1,7 +1,9 @@
+import 'package:liftflow/features/settings/application/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liftflow/app/router/app_route_guard.dart';
 import 'package:liftflow/app/config/app_config.dart';
+import 'package:liftflow/features/auth/application/auth_providers.dart';
 import 'package:liftflow/app/router/app_route_paths.dart';
 import 'package:liftflow/app/router/router_refresh_notifier.dart';
 import 'package:liftflow/app/shell/liftflow_shell.dart';
@@ -84,6 +86,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 repository: ref.watch(workoutRepositoryProvider),
                 sessionRepository: ref.watch(workoutSessionRepositoryProvider),
                 clock: ref.watch(workoutClockProvider),
+                enableHaptics:
+                    ref.watch(appPreferencesProvider).asData?.value.haptics ??
+                    true,
+                accountId: ref.watch(authUserProvider).asData?.value?.id,
                 allowQuickWorkout: !ref
                     .watch(appConfigProvider)
                     .enableFoundationPreview,

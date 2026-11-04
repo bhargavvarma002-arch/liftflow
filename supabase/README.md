@@ -5,46 +5,58 @@ It does not configure AI, purchases, entitlements, workout cloud sync, or a
 production backend automatically. The existing Drift workout tables remain the
 local source of truth and are not uploaded or assigned to an account here.
 
-## Owner configuration
+## Owner configuration for the current Google-first PRD
 
-1. Open [Supabase Dashboard](https://supabase.com/dashboard), create an
-   organization you control, then create a **`liftflow-dev`** project. Choose a
-   region based on the launch audience and privacy commitments. Store the
-   database password in your password manager; never paste it into chat.
-2. In **Connect** or **Project Settings → API Keys**, obtain the project URL and
-   **publishable key**. These are public client configuration. Do not use a
-   secret/service-role key in Flutter. Set `SUPABASE_URL` and
-   `SUPABASE_PUBLISHABLE_KEY` in the app's local development configuration.
-3. In **Authentication → Sign In / Providers**, enable the email/password method
-   used by the app. Retain email confirmation for real users. For development,
-   create permitted test users/recipients and verify actual email delivery.
-   Before public email authentication, configure a verified sender and custom
-   SMTP under the Auth email settings; test confirmation and password recovery.
-4. Configure **Authentication → URL Configuration** with the app's implemented
-   callback URI, exactly matching its native intent filter/URL scheme and the
-   public app configuration. Do not use wildcard production redirect allowlists
-   or a localhost-only recovery URL for production. See the auth implementation
-   and root development instructions for the actual callback configuration.
-   Native Flutter automatic deep linking is disabled for these callbacks;
-   Supabase's `app_links` handler processes PKCE/recovery before app routing.
-5. Review `migrations/202610290001_phase3_auth_onboarding.sql`. Apply it to an
-   empty development project using your authorized Supabase migration workflow
-   (for example `supabase db push` after explicitly linking the correct dev
-   project), or run the reviewed SQL in the development dashboard SQL Editor.
-   Never run the standalone test bootstrap in a real Supabase project. Record
-   migration history consistently; do not repeatedly execute this initial SQL
-   as an ad-hoc "repair" of an existing deployment.
-6. Test sign-up, confirmation, sign-in, password recovery, app restart and
-   logout. Complete onboarding with two separate test accounts and verify that
-   neither can read the other's profile or draft. Only a finalized server
-   profile constitutes cloud completion.
+The Phase 3 migration below is preserved. The app now presents Google sign-in
+and an optional iOS Apple sign-in; the historical email/password UI is no
+longer the initial experience. Do not silently link legacy accounts by email.
+No backend migration or function has been deployed by this branch.
 
-Keep development and production as separate Supabase projects/configuration.
-Create the production project only when needed and review actual plan quotas,
-backups, pricing, email limits, region and recovery procedures before launch.
-Apple or Google sign-in needs provider-specific owner setup and native testing;
-only expose a provider when its application integration is implemented and
-configured. Email sign-in does not prove Apple sign-in readiness.
+1. Use the intended **development** Supabase project. In the dashboard's
+   **Connect** or **Project Settings → API Keys**, find its project URL and
+   public `sb_publishable_...` key. Copy `config/development.example.json` to
+   the ignored `config/development.json` and fill in these values plus actual
+   HTTPS terms/privacy URLs. Never put backend secrets in the app.
+2. In Google Cloud's Google Auth Platform, configure the consent screen and
+   create the web OAuth client used by Supabase. Register the exact Supabase
+   callback shown in **Authentication → Providers → Google** as the Google
+   authorized redirect. Place the Google client ID and confidential client
+   secret in that Supabase provider configuration, not in Flutter or chat.
+   Add the necessary test users before publishing the Google consent screen.
+3. Enable Google in Supabase Auth. In **Authentication → URL Configuration**,
+   allow the app callback `com.liftflow.app://login-callback/`. This app uses
+   Supabase browser OAuth/PKCE; the Supabase callback and the mobile app callback
+   are different URLs and each must be configured in its respective console.
+   Verify the actual Android application ID and iOS bundle ID before release;
+   their current `com.example` identifiers need owner-approved final IDs.
+4. For iOS, configure the Apple provider and Apple Developer identifiers,
+   capabilities and signing, then enable `ENABLE_APPLE_SIGN_IN` in the app
+   build configuration. Test Google and Apple on real devices, including private
+   relay accounts. Do not combine separate accounts based solely on email.
+5. Review all migrations and security tests for the target database. Apply
+   them only to the intended development project after explicit authorization.
+   Existing nonempty schemas need a non-destructive migration review. Never run
+   standalone test bootstrap or fixture users in a hosted project.
+6. Configure RevenueCat, real store products and test users. Put only its public
+   Android/iOS SDK keys in app build configuration. Set the server-only
+   `REVENUECAT_SECRET_KEY`, `REVENUECAT_ENTITLEMENT_ID` and
+   `REVENUECAT_WEBHOOK_AUTHORIZATION` as Supabase Edge Function secrets. The
+   webhook authorization value must exactly match the one configured in
+   RevenueCat. Supabase supplies its project URL, anon key and service-role key
+   to its Edge runtime; service-role and RevenueCat secrets never enter Flutter.
+7. After code/security review and explicit deployment approval, deploy the
+   `entitlement` and `revenuecat-webhook` functions and register the webhook URL
+   in RevenueCat. `supabase/config.toml` disables the gateway's user-JWT check
+   only for the webhook, whose handler validates its configured authorization
+   header and independently queries RevenueCat. Test purchases, restore,
+   cancellation, expiry and replay in each store's sandbox. Until then membership
+   cannot be presented as live or verified.
+8. Verify a new Google account, returning login, callback cancellation,
+   profile completion, offline edits and a second-account isolation test on
+   supported devices. Run `flutter run --dart-define-from-file=config/development.json`
+   in a configured cloud environment; shell variables alone do not populate
+   Dart's compile-time values. See `docs/SETUP_CLOUD.md` and the work-in-progress
+   report for precise status.
 
 ## Data and authorization contract
 
@@ -126,3 +138,21 @@ and account separation. Passing it validates PostgreSQL authorization logic
 with test auth claims; it does **not** validate actual Supabase Auth, email
 delivery, PostgREST deployment, mobile callbacks or RLS in a configured hosted
 project. Report those tests separately and only mark them passed when run.
+
+## AI guidance setup and limits
+
+The draft `ai-coach` function authenticates the user, checks the server-side
+premium entitlement, limits requests to 20 per account per UTC day, and sends
+only selected catalog IDs and typed goal/schedule fields to an optional
+OpenAI-compatible provider. It excludes account email and free-text workout
+notes. Configure `AI_PROVIDER_API_KEY`, `AI_MODEL` and an HTTPS `AI_API_URL` in
+Supabase's protected function secret store; never in the app or chat. Set a real
+provider spending cap separately in the provider account. No provider or model
+has been configured, tested live, or deployed by this branch.
+
+Missing, timed-out or invalid model output becomes explicitly labelled
+rules-based guidance; it is never represented as AI. The function allows only
+the checked-in curated catalog, not custom exercises. Workout-history summaries
+return general rules until real validated history is supported. Suggestions do
+not automatically change a plan. Safety and clinical boundaries still require
+review and real-world acceptance testing.

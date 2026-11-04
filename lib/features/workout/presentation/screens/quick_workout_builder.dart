@@ -1,3 +1,4 @@
+import 'package:liftflow/features/settings/application/settings_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/features/exercises/application/exercise_catalog_provider.dart';
@@ -34,7 +35,12 @@ class _QuickWorkoutBuilderState extends ConsumerState<QuickWorkoutBuilder> {
         scheduledDate: now,
         estimatedDuration: Duration(minutes: selected.length * 10),
         exercises: [
-          for (final exercise in selected.values) exercise.toPrescription(),
+          for (final exercise in selected.values)
+            exercise.toPrescription(
+              restSeconds:
+                  ref.read(appPreferencesProvider).asData?.value.restSeconds ??
+                  90,
+            ),
         ],
       ),
     );

@@ -24,6 +24,7 @@ jobs:
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/onboarding_security.sql
           docker exec liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 -c 'create role service_role nologin bypassrls;'
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610300001_complete_app_sync.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610300002_entitlement_rate_limit.sql
           docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/sync_security.sql
       - name: Remove only the test container
         if: always()
@@ -40,6 +41,8 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
+      - name: Verify billing edge-function logic
+        run: node --test supabase/tests/functions/*.test.mjs
       - name: Domain, database, SDK and widget tests
         # Existing golden PNGs were produced on Windows. The Windows job below
         # runs the complete suite, including those platform-sensitive images.

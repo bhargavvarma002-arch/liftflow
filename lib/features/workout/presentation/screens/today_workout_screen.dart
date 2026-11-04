@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
 import 'package:liftflow/app/theme/app_spacing.dart';
 import 'package:liftflow/core/formatting/duration_formatter.dart';
 import 'package:liftflow/features/workout/application/workout_session_controller.dart';
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
+import 'package:liftflow/features/workout/domain/models/workout_session_state.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_repository.dart';
 import 'package:liftflow/features/workout/domain/repositories/workout_session_repository.dart';
 import 'package:liftflow/features/workout/presentation/screens/active_workout_screen.dart';
@@ -22,13 +24,17 @@ class TodayWorkoutScreen extends StatefulWidget {
     required this.repository,
     required this.sessionRepository,
     this.clock,
+    this.enableHaptics = true,
     this.allowQuickWorkout = false,
+    this.accountId,
   });
 
   final WorkoutRepository repository;
   final WorkoutSessionRepository sessionRepository;
   final NowProvider? clock;
   final bool allowQuickWorkout;
+  final bool enableHaptics;
+  final String? accountId;
 
   @override
   State<TodayWorkoutScreen> createState() => _TodayWorkoutScreenState();
@@ -39,6 +45,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
   WorkoutSessionController? _sessionController;
   bool _isLoading = true;
   String? _loadError;
+  int _generation = 0;
 
   @override
   void initState() {
@@ -46,14 +53,35 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
     unawaited(_loadLocalState());
   }
 
+  @override
+  void didUpdateWidget(covariant TodayWorkoutScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.repository, widget.repository) ||
+        !identical(oldWidget.sessionRepository, widget.sessionRepository) ||
+        oldWidget.accountId != widget.accountId) {
+      _generation++;
+      _sessionController?.dispose();
+      _sessionController = null;
+      _plan = null;
+      unawaited(_loadLocalState());
+    }
+  }
+
+  Widget _forAccount(Widget child, String? accountId) => accountId == null
+      ? child
+      : AccountBoundScreen(userId: accountId, child: child);
+
   Future<void> _loadLocalState() async {
+    final generation = ++_generation;
+    final repository = widget.repository;
+    final sessionRepository = widget.sessionRepository;
+    final clock = widget.clock;
     setState(() {
       _isLoading = true;
       _loadError = null;
     });
     try {
-      final recovered = await widget.sessionRepository.recoverActiveSession();
-      final repository = widget.repository;
+      final recovered = await sessionRepository.recoverActiveSession();
       WorkoutPlan? plan = recovered?.plan;
       if (plan == null &&
           widget.allowQuickWorkout &&
@@ -65,7 +93,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
       } else {
         plan ??= await repository.getTodayWorkout();
       }
-      if (!mounted) {
+      if (!mounted || generation != _generation) {
         return;
       }
       _sessionController?.dispose();
@@ -73,15 +101,16 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
           ? null
           : WorkoutSessionController(
               initialState: recovered,
-              repository: widget.sessionRepository,
-              now: widget.clock,
+              repository: sessionRepository,
+              now: clock,
+              enableHaptics: widget.enableHaptics,
             );
       setState(() {
         _plan = recovered?.plan ?? plan;
         _isLoading = false;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || generation != _generation) {
         return;
       }
       setState(() {
@@ -100,11 +129,15 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
       );
       return;
     }
+    final generation = _generation;
+    final account = widget.accountId;
     final plan = await Navigator.of(context, rootNavigator: true)
         .push<WorkoutPlan>(
-          CupertinoPageRoute(builder: (_) => const QuickWorkoutBuilder()),
+          CupertinoPageRoute(
+            builder: (_) => _forAccount(const QuickWorkoutBuilder(), account),
+          ),
         );
-    if (plan == null || !mounted) return;
+    if (plan == null || !mounted || generation != _generation) return;
     setState(() => _plan = plan);
     await _openWorkout();
   }
@@ -114,14 +147,19 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
     if (plan == null) {
       return;
     }
+    final generation = _generation;
+    final account = widget.accountId;
+    final repository = widget.sessionRepository;
     var controller = _sessionController;
     if (controller == null) {
       try {
-        final session = await widget.sessionRepository.startSession(plan);
+        final session = await repository.startSession(plan);
+        if (!mounted || generation != _generation) return;
         controller = WorkoutSessionController(
           initialState: session,
-          repository: widget.sessionRepository,
+          repository: repository,
           now: widget.clock,
+          enableHaptics: widget.enableHaptics,
         );
         _sessionController = controller;
       } catch (error) {
@@ -142,14 +180,20 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
     final activeController = controller;
     await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute(
-        builder: (_) => ActiveWorkoutScreen(controller: activeController),
+        builder: (_) => _forAccount(
+          ActiveWorkoutScreen(
+            controller: activeController,
+            allowEditing: widget.allowQuickWorkout,
+          ),
+          account,
+        ),
       ),
     );
 
-    if (!mounted) {
+    if (!mounted || generation != _generation) {
       return;
     }
-    if (activeController.state.isCompleted) {
+    if (activeController.state.status != WorkoutSessionStatus.active) {
       activeController.dispose();
       _sessionController = null;
     }
@@ -158,6 +202,7 @@ class _TodayWorkoutScreenState extends State<TodayWorkoutScreen> {
 
   @override
   void dispose() {
+    _generation++;
     _sessionController?.dispose();
     super.dispose();
   }

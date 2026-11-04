@@ -1,0 +1,4 @@
+# RevenueCat cannot present a Supabase user JWT. The function verifies its
+# configured webhook Authorization header and looks up the subscriber itself.
+[functions.revenuecat-webhook]
+verify_jwt = false

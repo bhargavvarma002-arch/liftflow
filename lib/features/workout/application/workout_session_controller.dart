@@ -41,6 +41,7 @@ class WorkoutSessionController extends ChangeNotifier {
   WorkoutSessionState _state;
   Timer? _restTimer;
   bool _isSaving = false;
+  bool _disposed = false;
   String? _errorMessage;
 
   WorkoutSessionState get state => _state;
@@ -81,15 +82,28 @@ class WorkoutSessionController extends ChangeNotifier {
     );
   }
 
-  Future<bool> completeCurrentSet({WorkoutSetType setType = WorkoutSetType.working, double? rpe, double? rir}) async {
+  Future<bool> completeCurrentSet({
+    WorkoutSetType setType = WorkoutSetType.working,
+    double? rpe,
+    double? rir,
+  }) async {
     if (_state.isCompleted || _isSaving) {
       return false;
     }
 
     final persisted = await _mutate(
       () => _repository is DriftWorkoutStore
-          ? _repository.logCurrentSet(state: _state, setType: setType, rpe: rpe, rir: rir)
-          : _repository.logCurrentSet(state: _state, setType: setType, rpe: rpe),
+          ? _repository.logCurrentSet(
+              state: _state,
+              setType: setType,
+              rpe: rpe,
+              rir: rir,
+            )
+          : _repository.logCurrentSet(
+              state: _state,
+              setType: setType,
+              rpe: rpe,
+            ),
     );
     if (!persisted) {
       return false;
@@ -147,35 +161,46 @@ class WorkoutSessionController extends ChangeNotifier {
 
   WorkoutSessionRepository get repository => _repository;
 
-  Future<bool> mutate(Future<WorkoutSessionState> Function(WorkoutSessionState) operation) async {
+  Future<bool> mutate(
+    Future<WorkoutSessionState> Function(WorkoutSessionState) operation,
+  ) async {
     final changed = await _mutate(() => operation(_state));
-    if (changed && !_state.isPaused && !_state.isCompleted && remainingRest > Duration.zero) {
+    if (changed &&
+        !_state.isPaused &&
+        !_state.isCompleted &&
+        remainingRest > Duration.zero) {
       _startRestTicker();
-    } else if (_state.isPaused || _state.isCompleted || remainingRest == Duration.zero) {
+    } else if (_state.isPaused ||
+        _state.isCompleted ||
+        remainingRest == Duration.zero) {
       _restTimer?.cancel();
     }
     return changed;
   }
 
   Future<bool> _mutate(Future<WorkoutSessionState> Function() operation) async {
-    if (_isSaving) {
+    if (_isSaving || _disposed) {
       return false;
     }
     _isSaving = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      _state = await operation();
+      final updated = await operation();
+      if (_disposed) return false;
+      _state = updated;
       return true;
     } catch (error) {
       // Never log workout notes or persistence payloads.
       debugPrint('Workout persistence failed (${error.runtimeType}).');
-      _errorMessage =
-          'Your set was not saved. Nothing was changed—please try again.';
+      if (!_disposed) {
+        _errorMessage =
+            'Your set was not saved. Nothing was changed—please try again.';
+      }
       return false;
     } finally {
       _isSaving = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -200,6 +225,7 @@ class WorkoutSessionController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _restTimer?.cancel();
     super.dispose();
   }

@@ -49,6 +49,19 @@ void main() {
     expect(auth.signOutCalls, 0);
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
+    auth.user = const AuthUser(id: 'account-b');
+    await tester.tap(find.text('Sign out').last);
+    await tester.pumpAndSettle();
+    expect(auth.signOutCalls, 0);
+    expect(
+      find.text('Your account changed. Please try again.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    auth.user = const AuthUser(id: 'account-a');
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out').last);
     await tester.pumpAndSettle();
     expect(auth.signOutCalls, 1);
@@ -68,6 +81,9 @@ class _Onboarding extends OnboardingController {
 }
 
 class _Auth extends UnconfiguredAuthRepository {
+  AuthUser user = const AuthUser(id: 'account-a');
+  @override
+  AuthUser? get currentUser => user;
   int signOutCalls = 0;
   @override
   bool get isConfigured => true;

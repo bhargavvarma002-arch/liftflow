@@ -8,16 +8,17 @@ Workout plans, immutable plan versions, active sessions, set logs, recovery
 state, and a future-sync outbox are persisted in SQLite through Drift. A set is
 shown as complete only after its transaction succeeds.
 
-Phase 3 adds Supabase-backed email authentication, optional Apple OAuth,
-account-specific local/cloud onboarding drafts, an eight-step fitness wizard
-and review. Profile completion is validated atomically on the server. Session
-credentials use platform secure storage. The existing workout tables and
-device-only outbox are preserved; signing in does not claim or upload them.
+The current work uses Google-first Supabase sign-in and optional iOS Apple
+OAuth, secure session storage, account-specific onboarding, free local workout
+logging, an exercise library, basic history/progress and user-initiated export.
+A rules-based plan preview, membership flow and server-side AI interface are
+under development. Store verification, live sign-in, AI and cloud workout sync
+require owner configuration and further acceptance testing. The original
+Phase 2 data remains on device and is not silently assigned to a new account.
 
-Live authentication and cloud profile saving require owner configuration;
-unconfigured builds show an unavailable-account state, never simulated login.
-AI generation, entitlement/purchases and workout cloud synchronization remain
-in their later phases. Finishing onboarding does not unlock a paid plan.
+This is a draft implementation, not a complete MVP or store release. See
+[the work-in-progress report](docs/phase-reports/complete_app_work_in_progress.md)
+for verified behavior and missing features.
 
 ## Requirements
 
@@ -64,36 +65,24 @@ The serial test command avoids Windows test-runner contention in this OneDrive
 workspace. On Windows, enable Developer Mode if Flutter reports that plugin
 symlink support is unavailable.
 
-## Configure authentication and onboarding
+## Configure accounts and services
 
-1. Create a Supabase development project and apply the reviewed migration in
-   `supabase/migrations/` through its SQL editor or an authorized CLI session.
-   See [backend setup and security tests](supabase/README.md).
-2. Copy `config/development.example.json` to `config/development.json` (ignored
-   by Git). Fill in the HTTPS project URL and **publishable** client key, plus
-   actual HTTPS privacy/terms URLs. Do not put service-role keys, database
-   passwords or AI credentials in this file; app configuration is extractable.
-3. In Authentication, enable Email, configure confirmation/recovery delivery
-   and allow `com.liftflow.app://login-callback/` as the mobile redirect. The
-   Android/iOS callback scheme is registered in this branch; if changed, update
-   both native declarations and `AUTH_REDIRECT_URL` together.
-4. Run `flutter run --dart-define-from-file=config/development.json`.
-   Shell variables alone do not populate Dart compile-time configuration.
-5. Apple OAuth is opt-in with `ENABLE_APPLE_SIGN_IN=true` only after configuring
-   Supabase's Apple provider, service/client identifiers and callback. This is
-   a browser OAuth flow, not a claimed native Apple identity-token integration.
+Follow [cloud setup](docs/SETUP_CLOUD.md) and [Supabase setup](supabase/README.md)
+for Google/Apple providers, redirects, development configuration and secure
+billing/AI settings. Apply migrations and deploy functions only to the approved
+target after review and explicit owner approval. Never put private credentials
+in Flutter or chat.
 
-The generated plan/purchase phase is not active: a successfully finalized profile
-reaches an honest profile-ready boundary. No fixture, premium entitlement or AI
-plan is granted. The development fixture preview remains available with the
-original flags only when no real Supabase settings are supplied.
+The local database upgrades additively from schema 2 or 3 to version 4. Drafts
+have separate local, acknowledged and server revisions; offline edits remain on
+the device. Existing unowned Phase 2 data is not automatically assigned to an
+account. Cloud workout synchronization is not yet implemented.
 
-The local database upgrades additively from schema 2 to 3. Account drafts have
-separate local, acknowledged and server revisions. Offline edits stay on the
-device; stale changes require explicit conflict resolution. Logout or account
-switching never deletes or silently assigns existing Phase 2 workout records.
-The original data remains device-only and is not exposed through production
-premium routes in this phase.
+The membership screen requires server-confirmed entitlement before enabling
+premium features. A locally cached entitlement alone never grants access on
+restart. A currently verified in-memory entitlement can last until the earlier
+of its expiry or 24 hours after verification; server AI calls verify entitlement
+again. Real store purchases and AI provider calls remain unverified.
 
 Android automatic app backup is disabled to avoid restoring encrypted session
 data without its device key. This does not remove existing SQLite data during
@@ -134,7 +123,7 @@ The detailed Phase 2 implementation and validation report is in
 
 ## Product references
 
-- Product requirements: `docs/specs/LiftFlow_Codex_Cloud_PRD_v2.md`
+- Current product requirements: `docs/specs/LiftFlow_Complete_App_PRD_Google_Login.txt`
 - UI/UX system: `docs/specs/02_LiftFlow_UI_UX_References.md`
 - Original Stitch references: `docs/references/`
 - Phase 1 captures: `docs/screenshots/phase_1/`

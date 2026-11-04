@@ -26,6 +26,14 @@ begin
     raise exception 'direct mutation permitted';
   exception when insufficient_privilege then null; end;
   begin
+    perform public.reserve_entitlement_verification('11111111-1111-4111-8111-111111111111');
+    raise exception 'client can call service-only rate limiter';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.record_verified_entitlement('11111111-1111-4111-8111-111111111111',true,now()+interval '1 day',now(),'forged');
+    raise exception 'client can grant its own entitlement';
+  exception when insufficient_privilege then null; end;
+  begin
     perform public.apply_sync_operation('dddddddd-dddd-4ddd-8ddd-dddddddddddd','settings',
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',0,'{"is_premium":true}'::jsonb,false);
     raise exception 'client entitlement accepted';
@@ -44,5 +52,25 @@ begin
     perform public.finalize_onboarding(jsonb_set(profile,'{preferred_days}','[1,1,5]'::jsonb),1,'test-version');
     raise exception 'duplicate preferred days accepted';
   exception when invalid_parameter_value then null; end;
+end $$;
+reset role;
+set local role service_role;
+do $$
+begin
+  for attempt in 1..60 loop
+    if not public.reserve_entitlement_verification('11111111-1111-4111-8111-111111111111') then
+      raise exception 'rate limit rejected an allowed request';
+    end if;
+  end loop;
+  if public.reserve_entitlement_verification('11111111-1111-4111-8111-111111111111') then
+    raise exception 'rate limit accepted request 61';
+  end if;
+  perform public.record_verified_entitlement('11111111-1111-4111-8111-111111111111',true,now()+interval '1 day',now()-interval '1 minute','event-old');
+  perform public.record_verified_entitlement('11111111-1111-4111-8111-111111111111',false,now()+interval '1 day',now(),'event-new');
+  perform public.record_verified_entitlement('11111111-1111-4111-8111-111111111111',true,now()+interval '1 day',now(),'event-new');
+  perform public.record_verified_entitlement('11111111-1111-4111-8111-111111111111',true,now()+interval '1 day',now()-interval '2 minutes','event-stale');
+  if (select is_active from public.entitlements where user_id='11111111-1111-4111-8111-111111111111') then
+    raise exception 'replayed or stale event incorrectly restored entitlement';
+  end if;
 end $$;
 rollback;

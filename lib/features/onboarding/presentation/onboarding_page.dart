@@ -13,9 +13,15 @@ class OnboardingPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(appConfigProvider);
+    final userId = ref.watch(authUserProvider).asData?.value?.id;
+    if (userId == null) {
+      return const Scaffold(body: LoadingState(label: 'Loading your account'));
+    }
     final controller = ref.read(onboardingControllerProvider.notifier);
     final current = ref.watch(onboardingControllerProvider);
     return current.when(
+      skipLoadingOnReload: false,
+      skipLoadingOnRefresh: false,
       loading: () =>
           const Scaffold(body: LoadingState(label: 'Loading your answers')),
       error: (_, _) => Scaffold(
@@ -26,10 +32,17 @@ class OnboardingPage extends ConsumerWidget {
         ),
       ),
       data: (value) => OnboardingScreen(
+        key: ValueKey('onboarding:$userId'),
         draft: value.record.draft,
         editing: editing,
-        exerciseOptions: {for (final exercise in curatedExercises) exercise.id: exercise.name},
-        onClose: editing ? () async { if (context.mounted) Navigator.of(context).maybePop(); } : null,
+        exerciseOptions: {
+          for (final exercise in curatedExercises) exercise.id: exercise.name,
+        },
+        onClose: editing
+            ? () async {
+                if (context.mounted) Navigator.of(context).maybePop();
+              }
+            : null,
         saving: value.saving,
         syncing: value.syncing,
         error: value.error,
@@ -37,26 +50,70 @@ class OnboardingPage extends ConsumerWidget {
         legalConfigured: config.hasLegalConfiguration,
         privacyUrl: config.privacyUrl,
         termsUrl: config.termsUrl,
-        onChanged: controller.save,
+        onChanged: (draft) async {
+          if (ref.read(authRepositoryProvider).currentUser?.id == userId) {
+            await controller.save(draft);
+          }
+        },
         onComplete: (draft) async {
+          if (ref.read(authRepositoryProvider).currentUser?.id != userId) {
+            return;
+          }
           await controller.complete(draft);
-          if (editing && context.mounted && ref.read(onboardingControllerProvider).asData?.value.record.complete == true) {
+          if (editing &&
+              context.mounted &&
+              ref
+                      .read(onboardingControllerProvider)
+                      .asData
+                      ?.value
+                      .record
+                      .complete ==
+                  true) {
             Navigator.of(context).maybePop();
           }
         },
         onSignOut: () async {
-          final pending = ref.read(onboardingControllerProvider).asData?.value.record.pending ?? false;
+          if (ref.read(authRepositoryProvider).currentUser?.id != userId) {
+            return;
+          }
+          final pending =
+              ref
+                  .read(onboardingControllerProvider)
+                  .asData
+                  ?.value
+                  .record
+                  .pending ??
+              false;
           if (pending) {
-            final leave = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-              title: const Text('Unsynced profile changes'),
-              content: const Text('Your latest answers are saved on this device. Sign back in with this same account to synchronize them.'),
-              actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Stay signed in')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out'))],
-            ));
+            final leave = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Unsynced profile changes'),
+                content: const Text(
+                  'Your latest answers are saved on this device. Sign back in with this same account to synchronize them.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Stay signed in'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Sign out'),
+                  ),
+                ],
+              ),
+            );
             if (leave != true) return;
           }
-          await ref.read(authRepositoryProvider).signOut();
+          if (ref.read(authRepositoryProvider).currentUser?.id == userId) {
+            await ref.read(authRepositoryProvider).signOut();
+          }
         },
         onRetrySync: () async {
+          if (ref.read(authRepositoryProvider).currentUser?.id != userId) {
+            return;
+          }
           if (!value.conflict) {
             await controller.retry();
             return;
@@ -80,7 +137,10 @@ class OnboardingPage extends ConsumerWidget {
               ],
             ),
           );
-          if (keep != null) await controller.retry(keepLocal: keep);
+          if (keep != null &&
+              ref.read(authRepositoryProvider).currentUser?.id == userId) {
+            await controller.retry(keepLocal: keep);
+          }
         },
       ),
     );

@@ -1,8 +1,14 @@
+import 'package:liftflow/features/body/presentation/body_metrics_screen.dart';
+import 'package:liftflow/features/settings/presentation/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:liftflow/features/auth/application/auth_providers.dart';
 import 'package:liftflow/features/exercises/presentation/exercise_library_screen.dart';
 import 'package:liftflow/features/export/presentation/export_screen.dart';
+import 'package:liftflow/features/premium/presentation/membership_screen.dart';
+import 'package:liftflow/features/plans/presentation/plans_screen.dart';
+import 'package:liftflow/features/ai/presentation/ai_coach_screen.dart';
 import 'package:liftflow/features/onboarding/application/onboarding_controller.dart';
 import 'package:liftflow/features/onboarding/presentation/onboarding_page.dart';
 import 'package:liftflow/features/workout/application/workout_providers.dart';
@@ -17,6 +23,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool busy = false;
   Future<void> _signOut() async {
     if (busy) return;
+    final userId = ref.read(authRepositoryProvider).currentUser?.id;
+    if (userId == null) return;
     setState(() => busy = true);
     try {
       final pendingProfile =
@@ -49,6 +57,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       );
       if (confirm != true || !mounted) return;
+      if (ref.read(authRepositoryProvider).currentUser?.id != userId) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your account changed. Please try again.'),
+          ),
+        );
+        return;
+      }
       await ref.read(authRepositoryProvider).signOut();
     } catch (_) {
       if (mounted) {
@@ -63,12 +79,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  void _open(Widget page) {
+    final owner = ref.read(authRepositoryProvider).currentUser?.id;
+    if (owner == null) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AccountBoundScreen(userId: owner, child: page),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final onboarding = ref.watch(onboardingControllerProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('You')),
       body: onboarding.when(
+        skipLoadingOnReload: false,
+        skipLoadingOnRefresh: false,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(
           child: TextButton(
@@ -122,33 +150,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               const SizedBox(height: 16),
               OutlinedButton(
-                onPressed: () =>
-                    Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ExerciseLibraryScreen(),
-                      ),
-                    ),
+                onPressed: () => _open(const BodyMetricsScreen()),
+                child: const Text('Body weight'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const SettingsScreen()),
+                child: const Text('App settings'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const ExerciseLibraryScreen()),
                 child: const Text('Exercise library'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () =>
-                    Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ExportScreen(),
-                      ),
-                    ),
+                onPressed: () => _open(const ExportScreen()),
                 child: const Text('Export data'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const MembershipScreen()),
+                child: const Text('Membership'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const PlansScreen()),
+                child: const Text('My plan'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _open(const AiCoachScreen()),
+                child: const Text('Training guidance'),
               ),
               const SizedBox(height: 12),
               FilledButton.tonal(
                 onPressed: busy
                     ? null
-                    : () => Navigator.of(context, rootNavigator: true).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const OnboardingPage(editing: true),
-                        ),
-                      ),
+                    : () => _open(const OnboardingPage(editing: true)),
                 child: const Text('Edit profile'),
               ),
               const SizedBox(height: 12),

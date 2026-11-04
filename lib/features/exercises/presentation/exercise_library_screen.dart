@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:liftflow/core/data/user_document_store.dart';
 import 'package:liftflow/core/database/database_providers.dart';
 import 'package:liftflow/features/auth/application/auth_providers.dart';
@@ -22,7 +23,12 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
     if (userId == null) return;
     final exercise = await Navigator.push<ExerciseDefinition>(
       context,
-      MaterialPageRoute(builder: (_) => const _CreateExerciseScreen()),
+      MaterialPageRoute(
+        builder: (_) => AccountBoundScreen(
+          userId: userId,
+          child: const _CreateExerciseScreen(),
+        ),
+      ),
     );
     if (exercise == null ||
         !mounted ||
@@ -102,6 +108,8 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
             child: ref
                 .watch(exerciseCatalogProvider)
                 .when(
+                  skipLoadingOnReload: false,
+                  skipLoadingOnRefresh: false,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (_, _) => Center(
@@ -128,6 +136,7 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
                       itemCount: matches.length,
                       itemBuilder: (context, index) {
                         final exercise = matches[index];
+                        final owner = userId;
                         return ListTile(
                           title: Text(exercise.name),
                           subtitle: Text(
@@ -137,8 +146,14 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  _ExerciseDetails(exercise: exercise),
+                              builder: (_) => owner == null
+                                  ? _ExerciseDetails(exercise: exercise)
+                                  : AccountBoundScreen(
+                                      userId: owner,
+                                      child: _ExerciseDetails(
+                                        exercise: exercise,
+                                      ),
+                                    ),
                             ),
                           ),
                         );

@@ -29,6 +29,24 @@ void main() {
     return controller;
   }
 
+  test(
+    'disposing while a save is in flight does not notify a disposed controller',
+    () async {
+      repository.writeDelay = const Duration(milliseconds: 20);
+      final state = await repository.startSession(_plan(targetSets: 2));
+      final controller = WorkoutSessionController(
+        initialState: state,
+        repository: repository,
+        now: () => now,
+        enableHaptics: false,
+      );
+      final saving = controller.completeCurrentSet();
+      controller.dispose();
+      expect(await saving, isFalse);
+      expect(repository.logCalls, 1);
+    },
+  );
+
   test('completes a prefilled set only after persistence succeeds', () async {
     final controller = await createController(targetSets: 2);
 
@@ -117,7 +135,7 @@ void main() {
     expect(controller.state.completedSets, hasLength(1));
   });
 
-  test('repeats target weight when completed below target load', () async {
+  test('repeats actual weight when completed below target load', () async {
     final controller = await createController(targetSets: 1);
 
     await controller.adjustWeight(-2.5);
@@ -126,7 +144,7 @@ void main() {
       controller.state,
     );
 
-    expect(summary.nextWorkout.single.nextWeightKg, 60);
+    expect(summary.nextWorkout.single.nextWeightKg, 57.5);
     expect(
       summary.nextWorkout.single.explanation,
       'Repeat this weight and build consistency.',
