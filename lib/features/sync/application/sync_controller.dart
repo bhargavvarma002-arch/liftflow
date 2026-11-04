@@ -53,9 +53,10 @@ class SyncController extends AsyncNotifier<SyncUiState> {
     final generation = ++_generation;
     final owner = ref.watch(authUserProvider).asData?.value?.id;
     final transport = ref.watch(syncTransportProvider);
-    final store = ref.watch(driftWorkoutStoreProvider);
     _service = null;
-    if (owner == null || transport == null || store.userId != owner) {
+    if (owner == null || transport == null) return const SyncUiState();
+    final store = ref.watch(driftWorkoutStoreProvider);
+    if (store.userId != owner) {
       return const SyncUiState();
     }
     bool current() =>

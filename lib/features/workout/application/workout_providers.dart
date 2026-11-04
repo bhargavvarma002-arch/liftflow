@@ -1,3 +1,4 @@
+import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/app/config/app_config.dart';
 import 'package:liftflow/core/database/database_providers.dart';
@@ -36,6 +37,9 @@ final syncOutboxRepositoryProvider = Provider<SyncOutboxRepository>(
   (ref) => ref.watch(driftWorkoutStoreProvider),
 );
 
-final savedWorkoutPlansProvider = StreamProvider(
-  (ref) => ref.watch(driftWorkoutStoreProvider).watchPlans(),
-);
+final savedWorkoutPlansProvider = StreamProvider<List<WorkoutPlan>>((ref) {
+  final repository = ref.watch(workoutRepositoryProvider);
+  return repository is DriftWorkoutStore
+      ? repository.watchPlans()
+      : Stream.value(const <WorkoutPlan>[]);
+});
