@@ -33,10 +33,9 @@ Phase 2 commit `4b66146` remains in its history. The approved replacement PRD is
 | Store services and legal configuration | blocked externally | Owner must configure Supabase/Google/Apple, store/RevenueCat products, AI provider, final IDs and real legal/support URLs. See SETUP_CLOUD.md. |
 | Release readiness | not implemented | Accessibility/device journeys, complete PRD acceptance, full security review, store signing and release preparation remain outstanding. |
 
-Latest functional suite: **183 passing tests** on Linux, plus **16 mocked server
-handler tests**. Flutter analysis passes. The preceding commit `7359b31` passed
-all four CI jobs, including Windows goldens and unsigned iOS compilation; later
-changes require their own CI run. Build results and current screenshots are
+Latest functional suite: **185 passing tests** on Linux, plus **16 mocked server
+handler tests**. Flutter analysis passes. The preceding commit `5468498` passed
+all four CI jobs, including Windows goldens and unsigned iOS compilation; exact-head results are linked from PR #2. Build results and current screenshots are
 recorded in `phase-reports/complete_app_work_in_progress.md`.
 
 No hosted deployment, store publication or PR merge has been performed.

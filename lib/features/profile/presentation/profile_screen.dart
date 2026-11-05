@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:liftflow/features/privacy/presentation/delete_account_screen.dart';
 import 'package:liftflow/features/sync/presentation/sync_screen.dart';
 import 'package:liftflow/features/body/presentation/body_metrics_screen.dart';
@@ -32,9 +33,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final pendingProfile =
           ref.read(onboardingControllerProvider).asData?.value.record.pending ??
           false;
-      final pendingWorkouts = await ref
-          .read(driftWorkoutStoreProvider)
-          .pendingOperations(limit: 1);
+      final store = ref.read(driftWorkoutStoreProvider);
+      final pendingWorkouts =
+          await (store.database.select(store.database.syncOutboxEntries)
+                ..where(
+                  (t) =>
+                      t.userId.equals(userId) & t.status.equals('synced').not(),
+                )
+                ..limit(1))
+              .get();
       if (!mounted) return;
       final pending = pendingProfile || pendingWorkouts.isNotEmpty;
       final confirm = await showDialog<bool>(
