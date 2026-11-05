@@ -1,5 +1,7 @@
+import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liftflow/features/sharing/presentation/share_card_screen.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
 import 'package:liftflow/app/theme/app_spacing.dart';
 import 'package:liftflow/core/formatting/duration_formatter.dart';
@@ -11,9 +13,18 @@ import 'package:liftflow/features/workout/presentation/widgets/summary_metric.da
 enum WorkoutSummaryResult { done, undo }
 
 class WorkoutSummaryScreen extends StatelessWidget {
-  const WorkoutSummaryScreen({super.key, required this.summary});
+  const WorkoutSummaryScreen({
+    super.key,
+    required this.summary,
+    this.allowSharing = false,
+    this.userId,
+    this.imperial = false,
+  });
 
   final WorkoutSummary summary;
+  final bool allowSharing;
+  final String? userId;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +33,35 @@ class WorkoutSummaryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        actions: allowSharing
+            ? [
+                IconButton(
+                  tooltip: 'Share workout',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) {
+                        final page = ShareCardScreen(
+                          title: 'Workout complete',
+                          metrics: {
+                            'sets': '${summary.completedSetCount}',
+                            'volume': formatVolume(
+                              summary.totalVolumeKg,
+                              imperial: imperial,
+                            ),
+                            'duration': formatDuration(summary.duration),
+                          },
+                        );
+                        return userId == null
+                            ? page
+                            : AccountBoundScreen(userId: userId!, child: page);
+                      },
+                    ),
+                  ),
+                ),
+              ]
+            : null,
         title: const Text(
           'Workout Complete',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -68,7 +108,10 @@ class WorkoutSummaryScreen extends StatelessWidget {
                     children: [
                       SummaryMetric(
                         icon: CupertinoIcons.chart_bar_alt_fill,
-                        value: formatVolume(summary.totalVolumeKg),
+                        value: formatVolume(
+                          summary.totalVolumeKg,
+                          imperial: imperial,
+                        ),
                         label: 'Volume',
                       ),
                       const SizedBox(width: 10),
@@ -107,6 +150,7 @@ class WorkoutSummaryScreen extends StatelessWidget {
                         ) ...[
                           _ExerciseSummaryRow(
                             exercise: summary.exercises[index],
+                            imperial: imperial,
                           ),
                           if (index < summary.exercises.length - 1)
                             const Divider(height: 1),
@@ -114,37 +158,45 @@ class WorkoutSummaryScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xLarge),
-                  Text(
-                    'Next workout preview',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Simple, explainable progression based on today.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.paleBlue,
-                      borderRadius: BorderRadius.circular(20),
+                  if (summary.nextWorkout.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xLarge),
+                    Text(
+                      'Next workout preview',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    child: Column(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < summary.nextWorkout.length;
-                          index++
-                        ) ...[
-                          _NextWorkoutRow(preview: summary.nextWorkout[index]),
-                          if (index < summary.nextWorkout.length - 1)
-                            const Divider(height: 25, color: Color(0xFFCFE1F7)),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Simple, explainable progression based on today.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: AppColors.paleBlue,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+                          for (
+                            var index = 0;
+                            index < summary.nextWorkout.length;
+                            index++
+                          ) ...[
+                            _NextWorkoutRow(
+                              preview: summary.nextWorkout[index],
+                              imperial: imperial,
+                            ),
+                            if (index < summary.nextWorkout.length - 1)
+                              const Divider(
+                                height: 25,
+                                color: Color(0xFFCFE1F7),
+                              ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -185,9 +237,10 @@ class WorkoutSummaryScreen extends StatelessWidget {
 }
 
 class _ExerciseSummaryRow extends StatelessWidget {
-  const _ExerciseSummaryRow({required this.exercise});
+  const _ExerciseSummaryRow({required this.exercise, required this.imperial});
 
   final ExerciseSummary exercise;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +270,7 @@ class _ExerciseSummaryRow extends StatelessWidget {
             ),
           ),
           Text(
-            formatVolume(exercise.volumeKg),
+            formatVolume(exercise.volumeKg, imperial: imperial),
             style: const TextStyle(
               color: AppColors.navy,
               fontWeight: FontWeight.w700,
@@ -230,9 +283,10 @@ class _ExerciseSummaryRow extends StatelessWidget {
 }
 
 class _NextWorkoutRow extends StatelessWidget {
-  const _NextWorkoutRow({required this.preview});
+  const _NextWorkoutRow({required this.preview, required this.imperial});
 
   final NextExercisePreview preview;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +311,7 @@ class _NextWorkoutRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          formatWeight(preview.nextWeightKg),
+          formatWeight(preview.nextWeightKg, imperial: imperial),
           style: const TextStyle(
             color: AppColors.blue,
             fontSize: 16,

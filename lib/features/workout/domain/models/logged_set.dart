@@ -1,4 +1,4 @@
-enum WorkoutSetType { warmUp, working }
+enum WorkoutSetType { warmUp, working, drop, failure, assisted }
 
 class LoggedSet {
   const LoggedSet({
@@ -13,6 +13,10 @@ class LoggedSet {
     required this.weightKg,
     required this.completedAt,
     this.rpe,
+    this.rir,
+    this.durationSeconds,
+    this.distanceMeters,
+    this.notes = '',
   });
 
   final String id;
@@ -25,9 +29,13 @@ class LoggedSet {
   final int reps;
   final double weightKg;
   final double? rpe;
+  final double? rir;
+  final int? durationSeconds;
+  final double? distanceMeters;
+  final String notes;
   final DateTime completedAt;
 
   double get volumeKg => reps * weightKg;
 
-  bool get isWorkingSet => setType == WorkoutSetType.working;
+  bool get isWorkingSet => setType != WorkoutSetType.warmUp;
 }

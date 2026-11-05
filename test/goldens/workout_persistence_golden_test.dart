@@ -63,6 +63,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Complete Set'));
     await tester.pump();
+    expect(find.text('Rest 1:30'), findsOneWidget);
+    expect(sessionRepository.activeState!.completedSets, hasLength(1));
     await expectLater(
       find.byType(LiftFlowApp),
       matchesGoldenFile('baselines/phase_2/03_first_set_persisted.png'),
@@ -107,6 +109,7 @@ Future<void> _pumpApp(
         ),
         workoutRepositoryProvider.overrideWithValue(planRepository),
         workoutSessionRepositoryProvider.overrideWithValue(sessionRepository),
+        workoutClockProvider.overrideWithValue(sessionRepository.now),
       ],
       child: const LiftFlowApp(),
     ),

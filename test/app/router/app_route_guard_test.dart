@@ -5,6 +5,40 @@ import 'package:liftflow/app/state/app_access_state.dart';
 
 void main() {
   group('app route guard', () {
+    test(
+      'restoration cannot flash a private screen before identity is known',
+      () {
+        const access = AppAccessState(
+          isAuthenticated: false,
+          hasCompletedOnboarding: false,
+          planStatus: PlanAccessStatus.none,
+          entitlementStatus: EntitlementStatus.unknown,
+          isInitializing: true,
+        );
+        expect(
+          resolveAppRedirect(access, AppRoutePaths.today),
+          AppRoutePaths.session,
+        );
+        expect(resolveAppRedirect(access, AppRoutePaths.session), isNull);
+      },
+    );
+    test(
+      'password recovery remains reachable before normal onboarding guards',
+      () {
+        const access = AppAccessState(
+          isAuthenticated: true,
+          hasCompletedOnboarding: true,
+          planStatus: PlanAccessStatus.none,
+          entitlementStatus: EntitlementStatus.unknown,
+          isRecoveringPassword: true,
+        );
+        expect(
+          resolveAppRedirect(access, AppRoutePaths.today),
+          AppRoutePaths.accountAccess,
+        );
+        expect(resolveAppRedirect(access, AppRoutePaths.accountAccess), isNull);
+      },
+    );
     test('keeps signed-out users in the public entry flow', () {
       const access = AppAccessState.signedOut();
 
@@ -31,7 +65,7 @@ void main() {
       expect(resolveAppRedirect(access, AppRoutePaths.onboarding), isNull);
     });
 
-    test('requires generation when no saved plan exists', () {
+    test('allows free workout access when no saved plan exists', () {
       const access = AppAccessState(
         isAuthenticated: true,
         hasCompletedOnboarding: true,
@@ -39,13 +73,10 @@ void main() {
         entitlementStatus: EntitlementStatus.inactive,
       );
 
-      expect(
-        resolveAppRedirect(access, AppRoutePaths.today),
-        AppRoutePaths.generatingPlan,
-      );
+      expect(resolveAppRedirect(access, AppRoutePaths.today), null);
     });
 
-    test('keeps an unpaid generated plan behind the locked route', () {
+    test('manual plans remain available without premium', () {
       const access = AppAccessState(
         isAuthenticated: true,
         hasCompletedOnboarding: true,
@@ -53,11 +84,11 @@ void main() {
         entitlementStatus: EntitlementStatus.inactive,
       );
 
+      expect(resolveAppRedirect(access, AppRoutePaths.plan), null);
       expect(
-        resolveAppRedirect(access, AppRoutePaths.plan),
-        AppRoutePaths.lockedPlan,
+        resolveAppRedirect(access, AppRoutePaths.lockedPlan),
+        AppRoutePaths.today,
       );
-      expect(resolveAppRedirect(access, AppRoutePaths.lockedPlan), isNull);
     });
 
     test('allows entitled users into the application shell', () {

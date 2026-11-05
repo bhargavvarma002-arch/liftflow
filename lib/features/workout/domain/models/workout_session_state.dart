@@ -2,7 +2,7 @@ import 'package:liftflow/features/workout/domain/models/exercise_prescription.da
 import 'package:liftflow/features/workout/domain/models/logged_set.dart';
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 
-enum WorkoutSessionStatus { active, completed }
+enum WorkoutSessionStatus { active, completed, abandoned }
 
 class WorkoutSessionState {
   const WorkoutSessionState({
@@ -17,6 +17,11 @@ class WorkoutSessionState {
     required this.status,
     this.restEndsAt,
     this.completedDuration,
+    this.pausedAt,
+    this.pausedDuration = Duration.zero,
+    this.notes = '',
+    this.skippedExerciseIds = const {},
+    this.pausedRestSeconds,
   });
 
   factory WorkoutSessionState.initial({
@@ -49,15 +54,23 @@ class WorkoutSessionState {
   final WorkoutSessionStatus status;
   final DateTime? restEndsAt;
   final Duration? completedDuration;
+  final DateTime? pausedAt;
+  final Duration pausedDuration;
+  final String notes;
+  final Set<String> skippedExerciseIds;
+  final int? pausedRestSeconds;
+  bool get isPaused => pausedAt != null;
+  Duration elapsed(DateTime now) => completedDuration ?? Duration(seconds: ((pausedAt ?? now).difference(startedAt).inSeconds - pausedDuration.inSeconds).clamp(0, 31536000));
 
   ExercisePrescription get activeExercise =>
       plan.exercises[activeExerciseIndex];
 
   bool get isCompleted => status == WorkoutSessionStatus.completed;
 
-  double get progress => completedSets.length / plan.totalSets;
+  double get progress => plan.totalSets == 0 ? 0 : (completedSets.length / plan.totalSets).clamp(0,1);
 
   Duration remainingRest(DateTime now) {
+    if (pausedRestSeconds != null) return Duration(seconds: pausedRestSeconds!);
     final end = restEndsAt;
     if (end == null || !end.isAfter(now)) {
       return Duration.zero;

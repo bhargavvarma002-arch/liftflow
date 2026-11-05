@@ -1,14 +1,24 @@
+import 'package:liftflow/features/onboarding/application/onboarding_controller.dart';
+import 'package:liftflow/features/sync/application/sync_controller.dart';
+import 'package:liftflow/features/settings/application/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liftflow/app/router/app_route_guard.dart';
+import 'package:liftflow/app/config/app_config.dart';
+import 'package:liftflow/features/auth/application/auth_providers.dart';
 import 'package:liftflow/app/router/app_route_paths.dart';
 import 'package:liftflow/app/router/router_refresh_notifier.dart';
 import 'package:liftflow/app/shell/liftflow_shell.dart';
 import 'package:liftflow/app/state/app_access_controller.dart';
 import 'package:liftflow/features/foundation/presentation/foundation_destination_screen.dart';
+import 'package:liftflow/features/progress/presentation/progress_screen.dart';
+import 'package:liftflow/features/profile/presentation/profile_screen.dart';
 import 'package:liftflow/features/welcome/presentation/welcome_screen.dart';
 import 'package:liftflow/features/workout/application/workout_providers.dart';
 import 'package:liftflow/features/workout/presentation/screens/today_workout_screen.dart';
+import 'package:liftflow/features/auth/presentation/account_access_screen.dart';
+import 'package:liftflow/features/onboarding/presentation/onboarding_page.dart';
+import 'package:liftflow/features/onboarding/presentation/profile_ready_screen.dart';
 
 final routerRefreshProvider = Provider<RouterRefreshNotifier>((ref) {
   final notifier = RouterRefreshNotifier();
@@ -32,30 +42,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ),
     routes: [
       GoRoute(
+        path: AppRoutePaths.session,
+        builder: (context, state) => const SessionLoadingScreen(),
+      ),
+      GoRoute(
         path: AppRoutePaths.welcome,
         builder: (context, state) => const WelcomeScreen(),
       ),
       GoRoute(
         path: AppRoutePaths.accountAccess,
-        builder: (context, state) => const FoundationDestinationScreen(
-          title: 'YOUR STRONGER STARTS HERE',
-          message: 'Secure account access is intentionally not simulated in this foundation build. Apple and email authentication are connected in the approved authentication phase.',
-          showBackButton: true,
+        builder: (context, state) => AccountAccessScreen(
+          createAccount: state.uri.queryParameters['mode'] == 'create',
         ),
       ),
       GoRoute(
         path: AppRoutePaths.onboarding,
-        builder: (context, state) => const FoundationDestinationScreen(
-          title: 'BUILDING YOUR PROFILE',
-          message: 'The validated, resumable onboarding flow is implemented in its approved phase.',
-        ),
+        builder: (context, state) => const OnboardingPage(),
       ),
       GoRoute(
         path: AppRoutePaths.generatingPlan,
-        builder: (context, state) => const FoundationDestinationScreen(
-          title: 'PREPARING YOUR PLAN',
-          message: 'Server-side generation is added only after onboarding and backend security are in place.',
-        ),
+        builder: (context, state) => const ProfileReadyScreen(),
       ),
       GoRoute(
         path: AppRoutePaths.lockedPlan,
@@ -81,16 +87,44 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) => TodayWorkoutScreen(
                 repository: ref.watch(workoutRepositoryProvider),
                 sessionRepository: ref.watch(workoutSessionRepositoryProvider),
+                clock: ref.watch(workoutClockProvider),
+                imperial:
+                    ref
+                        .watch(onboardingControllerProvider)
+                        .asData
+                        ?.value
+                        .record
+                        .draft
+                        .units ==
+                    'imperial',
+                plansEpoch:
+                    ref
+                        .watch(savedWorkoutPlansProvider)
+                        .asData
+                        ?.value
+                        .map((p) => p.id)
+                        .join(',')
+                        .hashCode ??
+                    0,
+                syncEpoch:
+                    ref.watch(syncControllerProvider).asData?.value.epoch ?? 0,
+                enableHaptics:
+                    ref.watch(appPreferencesProvider).asData?.value.haptics ??
+                    true,
+                accountId: ref.watch(authUserProvider).asData?.value?.id,
+                allowQuickWorkout: !ref
+                    .watch(appConfigProvider)
+                    .enableFoundationPreview,
               ),
             ),
           ),
           GoRoute(
             path: AppRoutePaths.progress,
-            builder: (context, state) => const ProgressFoundationScreen(),
+            builder: (context, state) => const ProgressScreen(),
           ),
           GoRoute(
             path: AppRoutePaths.you,
-            builder: (context, state) => const ProfileFoundationScreen(),
+            builder: (context, state) => const ProfileScreen(),
           ),
         ],
       ),

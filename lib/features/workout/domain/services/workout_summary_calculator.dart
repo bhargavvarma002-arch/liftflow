@@ -20,10 +20,9 @@ class WorkoutSummaryCalculator {
             name: exercise.name,
             completedSets: sets.length,
             plannedSets: exercise.targetSets,
-            volumeKg: sets.fold<double>(
-              0,
-              (total, set) => total + set.volumeKg,
-            ),
+            volumeKg: exercise.isExternalLoad
+                ? sets.fold<double>(0, (total, set) => total + set.volumeKg)
+                : 0,
           );
         })
         .toList(growable: false);
@@ -31,9 +30,9 @@ class WorkoutSummaryCalculator {
     return WorkoutSummary(
       workoutName: state.plan.name,
       duration: state.completedDuration ?? Duration.zero,
-      totalVolumeKg: state.completedSets.fold<double>(
+      totalVolumeKg: exerciseSummaries.fold<double>(
         0,
-        (total, set) => total + set.volumeKg,
+        (total, exercise) => total + exercise.volumeKg,
       ),
       completedSetCount: state.completedSets.length,
       totalSetCount: state.plan.totalSets,

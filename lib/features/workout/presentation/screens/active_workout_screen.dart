@@ -2,6 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liftflow/core/auth/account_bound_screen.dart';
+import 'package:liftflow/features/workout/data/local/drift_workout_store.dart';
+import 'package:liftflow/features/workout/domain/models/logged_set.dart';
+import 'package:liftflow/features/workout/domain/models/workout_session_state.dart';
+import 'package:liftflow/features/workout/presentation/screens/workout_tools_screen.dart';
+import 'package:liftflow/features/workout/presentation/widgets/set_edit_dialog.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
 import 'package:liftflow/app/theme/app_spacing.dart';
 import 'package:liftflow/core/formatting/weight_formatter.dart';
@@ -15,9 +21,16 @@ import 'package:liftflow/features/workout/presentation/widgets/set_logging_row.d
 import 'package:liftflow/features/workout/presentation/widgets/value_adjuster.dart';
 
 class ActiveWorkoutScreen extends StatefulWidget {
-  const ActiveWorkoutScreen({super.key, required this.controller});
+  const ActiveWorkoutScreen({
+    super.key,
+    required this.controller,
+    this.allowEditing = false,
+    this.imperial = false,
+  });
 
   final WorkoutSessionController controller;
+  final bool allowEditing;
+  final bool imperial;
 
   @override
   State<ActiveWorkoutScreen> createState() => _ActiveWorkoutScreenState();
@@ -40,8 +53,12 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
     }
   }
 
-  Future<void> _completeSet() async {
-    final saved = await widget.controller.completeCurrentSet();
+  Future<void> _completeSet([EditedSet? edited]) async {
+    final saved = await widget.controller.completeCurrentSet(
+      setType: edited?.type ?? WorkoutSetType.working,
+      rpe: edited?.rpe,
+      rir: edited?.rir,
+    );
     if (!mounted) {
       return;
     }
@@ -53,7 +70,13 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
       }
       return;
     }
-    if (!widget.controller.state.isCompleted || _isNavigatingToSummary) {
+    await _showSummary();
+  }
+
+  Future<void> _showSummary() async {
+    if (!mounted ||
+        !widget.controller.state.isCompleted ||
+        _isNavigatingToSummary) {
       return;
     }
 
@@ -63,7 +86,18 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
     );
     final result = await Navigator.of(context).push<WorkoutSummaryResult>(
       CupertinoPageRoute(
-        builder: (_) => WorkoutSummaryScreen(summary: summary),
+        builder: (_) {
+          final store = widget.controller.repository;
+          final screen = WorkoutSummaryScreen(
+            summary: summary,
+            allowSharing: widget.allowEditing,
+            imperial: widget.imperial,
+            userId: store is DriftWorkoutStore ? store.userId : null,
+          );
+          return store is DriftWorkoutStore && store.userId != null
+              ? AccountBoundScreen(userId: store.userId!, child: screen)
+              : screen;
+        },
       ),
     );
 
@@ -76,6 +110,63 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
       return;
     }
     Navigator.of(context).pop();
+  }
+
+  Future<void> _tools() async {
+    final store = widget.controller.repository;
+    if (store is! DriftWorkoutStore) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) {
+          final tools = WorkoutToolsScreen(
+            controller: widget.controller,
+            store: store,
+            imperial: widget.imperial,
+          );
+          return store.userId == null
+              ? tools
+              : AccountBoundScreen(userId: store.userId!, child: tools);
+        },
+      ),
+    );
+    if (!mounted) return;
+    if (widget.controller.state.status == WorkoutSessionStatus.abandoned) {
+      Navigator.pop(context);
+    } else {
+      await _showSummary();
+    }
+  }
+
+  Future<void> _advancedSet() async {
+    final state = widget.controller.state;
+    final store = widget.controller.repository;
+    final edited = await showSetEditor(
+      context,
+      LoggedSet(
+        id: '',
+        sessionExerciseId: state.activeExercise.prescriptionId ?? '',
+        exerciseId: state.activeExercise.id,
+        setNumber: state.activeSetIndex + 1,
+        setType: WorkoutSetType.working,
+        targetReps: state.activeExercise.targetReps,
+        targetWeightKg: state.activeExercise.targetWeightKg,
+        reps: state.currentReps,
+        weightKg: state.currentWeightKg,
+        completedAt: DateTime.now(),
+      ),
+      imperial: widget.imperial,
+      userId: store is DriftWorkoutStore ? store.userId : null,
+    );
+    if (edited == null || !mounted) return;
+    final ok = await widget.controller.mutate(
+      (s) => store.updateDraft(
+        state: s,
+        weightKg: edited.weightKg,
+        reps: edited.reps,
+      ),
+    );
+    if (ok && mounted) await _completeSet(edited);
   }
 
   @override
@@ -95,6 +186,22 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
 
         return Scaffold(
           appBar: AppBar(
+            actions: widget.allowEditing
+                ? [
+                    IconButton(
+                      tooltip: 'Set options',
+                      onPressed: widget.controller.isSaving || state.isPaused
+                          ? null
+                          : _advancedSet,
+                      icon: const Icon(Icons.tune),
+                    ),
+                    IconButton(
+                      tooltip: 'Manage workout',
+                      onPressed: widget.controller.isSaving ? null : _tools,
+                      icon: const Icon(Icons.more_horiz),
+                    ),
+                  ]
+                : null,
             title: Text(
               state.plan.name,
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -119,7 +226,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        '${exercise.targetSets} sets × ${exercise.targetReps} reps at ${formatWeight(exercise.targetWeightKg)}',
+                        '${exercise.targetSets} sets × ${exercise.targetReps} reps at ${formatWeight(exercise.targetWeightKg, imperial: widget.imperial)}',
                         style: Theme.of(context).textTheme.bodyLarge
                             ?.copyWith(color: AppColors.secondaryText),
                       ),
@@ -131,6 +238,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                       ) ...[
                         SetLoggingRow(
                           setNumber: setIndex + 1,
+                          imperial: widget.imperial,
+                          isExternalLoad: exercise.isExternalLoad,
                           targetReps: exercise.targetReps,
                           targetWeightKg: exercise.targetWeightKg,
                           isCurrent: setIndex == state.activeSetIndex,
@@ -147,13 +256,18 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                         builder: (context, constraints) {
                           final weightAdjuster = ValueAdjuster(
                             label: 'Weight',
-                            value: formatWeight(state.currentWeightKg),
+                            value: formatWeight(
+                              state.currentWeightKg,
+                              imperial: widget.imperial,
+                            ),
                             decrementLabel: '−2.5',
                             incrementLabel: '+2.5',
-                            onDecrement: () =>
-                                widget.controller.adjustWeight(-2.5),
-                            onIncrement: () =>
-                                widget.controller.adjustWeight(2.5),
+                            onDecrement: () => widget.controller.adjustWeight(
+                              -2.5 / (widget.imperial ? 2.20462262185 : 1),
+                            ),
+                            onIncrement: () => widget.controller.adjustWeight(
+                              2.5 / (widget.imperial ? 2.20462262185 : 1),
+                            ),
                           );
                           final repsAdjuster = ValueAdjuster(
                             label: 'Reps',
@@ -229,10 +343,12 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen>
                   color: AppColors.surface,
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
                   child: PrimaryActionButton(
-                    label: 'Complete Set',
+                    label: state.isPaused ? 'Workout paused' : 'Complete Set',
                     icon: CupertinoIcons.check_mark,
                     isLoading: widget.controller.isSaving,
-                    onPressed: widget.controller.isSaving ? null : _completeSet,
+                    onPressed: widget.controller.isSaving || state.isPaused
+                        ? null
+                        : _completeSet,
                   ),
                 ),
               ),

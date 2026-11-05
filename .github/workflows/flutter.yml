@@ -1,0 +1,83 @@
+name: Flutter checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  postgres-authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Exercise migration and authorization in disposable PostgreSQL
+        run: |
+          docker run --name liftflow-sql-test -e POSTGRES_HOST_AUTH_METHOD=trust -d postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+          for attempt in $(seq 1 30); do
+            # The entrypoint's temporary init server listens on Unix sockets
+            # only. TCP readiness identifies the final post-init server.
+            if docker exec liftflow-sql-test pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/bootstrap.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610290001_phase3_auth_onboarding.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/onboarding_security.sql
+          docker exec liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 -c 'create role service_role nologin bypassrls;'
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610300001_complete_app_sync.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202610300002_entitlement_rate_limit.sql
+          docker exec -i liftflow-sql-test psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/standalone/sync_security.sql
+      - name: Remove only the test container
+        if: always()
+        run: docker rm -f liftflow-sql-test || true
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the verified Flutter SDK
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = abaf9c523780a608bd46686fd5e53740a07077f8
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - name: Verify billing edge-function logic
+        run: node --test supabase/tests/functions/*.test.mjs
+      - name: Domain, database, SDK and widget tests
+        # Existing golden PNGs were produced on Windows. The Windows job below
+        # runs the complete suite, including those platform-sensitive images.
+        run: flutter test --no-pub --concurrency=1 $(find test -name '*_test.dart' ! -path 'test/goldens/*' | sort)
+      - run: flutter build web --no-pub --no-web-resources-cdn
+  windows-goldens:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the verified Flutter SDK
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = abaf9c523780a608bd46686fd5e53740a07077f8
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Complete suite including Windows golden baselines
+        run: flutter test --no-pub --concurrency=1
+      - name: Preserve Windows golden differences for review
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-golden-differences
+          path: test/goldens/failures/
+          if-no-files-found: ignore
+          retention-days: 7
+  ios-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the verified Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = abaf9c523780a608bd46686fd5e53740a07077f8
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Compile iOS without signing or distribution
+        run: flutter build ios --debug --no-codesign --no-pub

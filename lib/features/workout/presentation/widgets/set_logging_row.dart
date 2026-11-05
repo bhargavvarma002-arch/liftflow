@@ -11,6 +11,8 @@ class SetLoggingRow extends StatelessWidget {
     required this.targetWeightKg,
     required this.isCurrent,
     this.loggedSet,
+    this.imperial = false,
+    this.isExternalLoad = true,
   });
 
   final int setNumber;
@@ -18,6 +20,8 @@ class SetLoggingRow extends StatelessWidget {
   final double targetWeightKg;
   final bool isCurrent;
   final LoggedSet? loggedSet;
+  final bool imperial;
+  final bool isExternalLoad;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +77,12 @@ class SetLoggingRow extends StatelessWidget {
             ),
           ),
           Text(
-            formatWeight(loggedSet?.weightKg ?? targetWeightKg),
+            isExternalLoad
+                ? formatWeight(
+                    loggedSet?.weightKg ?? targetWeightKg,
+                    imperial: imperial,
+                  )
+                : 'Bodyweight',
             style: TextStyle(
               color: isComplete ? AppColors.teal : AppColors.secondaryText,
               fontWeight: FontWeight.w700,

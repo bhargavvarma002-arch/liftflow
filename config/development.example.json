@@ -1,0 +1,12 @@
+{
+  "APP_ENV": "development",
+  "ENABLE_FOUNDATION_PREVIEW": "false",
+  "SUPABASE_URL": "",
+  "SUPABASE_PUBLISHABLE_KEY": "",
+  "AUTH_REDIRECT_URL": "com.liftflow.app://login-callback/",
+  "ENABLE_APPLE_SIGN_IN": "false",
+  "REVENUECAT_ANDROID_PUBLIC_KEY": "",
+  "REVENUECAT_IOS_PUBLIC_KEY": "",
+  "PRIVACY_URL": "",
+  "TERMS_URL": ""
+}
