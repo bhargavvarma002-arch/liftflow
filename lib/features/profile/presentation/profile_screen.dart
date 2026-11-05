@@ -1,3 +1,4 @@
+import 'package:liftflow/features/help/presentation/help_screen.dart';
 import 'package:drift/drift.dart';
 import 'package:liftflow/features/privacy/presentation/delete_account_screen.dart';
 import 'package:liftflow/features/sync/presentation/sync_screen.dart';
@@ -158,6 +159,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   subtitle: Text('Waiting to synchronize.'),
                 ),
               const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () => _open(const HelpScreen()),
+                child: const Text('Help and privacy'),
+              ),
+              const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () => _open(const SyncScreen()),
                 child: const Text('Cloud synchronization'),

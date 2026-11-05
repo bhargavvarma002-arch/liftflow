@@ -29,7 +29,8 @@ Phase 2 commit `4b66146` remains in its history. The approved replacement PRD is
 | Account deletion | implemented but integration unverified | Server verifies recent account identity and exact confirmation; mocked handler and local cleanup tests pass. Durable marker rejects late writes; other accounts/legacy data remain. Actual GoTrue/provider/device acceptance outstanding. |
 | Verified premium access | implemented but integration unverified | RevenueCat adapter + products/restore/manage screen + server verification/webhook; state-machine and handler tests pass. No live purchase/restore/expiration verified. |
 | Secure AI guidance/fallback | implemented but integration unverified | Real server endpoint, entitlement/rate limit, typed catalog validation, labelled rules fallback and privacy tests. No live AI provider call; full history-aware coaching not implemented. |
-| Full FAQ/support/consent analytics | not implemented | Some account help/legal surfaces exist; full FAQ/support, consent-based metrics and instrumentation remain incomplete. |
+| FAQ and privacy help | implemented + verified | In-app guidance covers workouts, recovery, sync, subscriptions, export and deletion. Configured legal links open externally. |
+| Support contact and consent analytics | not implemented | A support contact, consent-based metrics and instrumentation remain incomplete. |
 | Store services and legal configuration | blocked externally | Owner must configure Supabase/Google/Apple, store/RevenueCat products, AI provider, final IDs and real legal/support URLs. See SETUP_CLOUD.md. |
 | Release readiness | not implemented | Accessibility/device journeys, complete PRD acceptance, full security review, store signing and release preparation remain outstanding. |
 
