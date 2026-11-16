@@ -109,7 +109,10 @@ class AppConfig {
   bool get hasInAppLegalDocuments =>
       privacyText.trim().isNotEmpty && termsText.trim().isNotEmpty;
 
-  static const consentVersion = '2026-10-29';
+  static const consentVersion = String.fromEnvironment(
+    'LEGAL_CONSENT_VERSION',
+    defaultValue: '2026-10-29',
+  );
 
   bool get hasSupabaseConfiguration =>
       supabaseUrl.isNotEmpty &&
