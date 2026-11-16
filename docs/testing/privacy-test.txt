@@ -1,0 +1,50 @@
+LiftFlow Privacy Policy — Private Test Version
+
+Operator: Bhargav varma D  
+Contact: bhargav85528552@gmail.com  
+Effective date: 16 November 2026
+
+1. About this policy
+
+LiftFlow is a fitness app for planning and recording workouts. This policy explains how Bhargav varma D handles personal information when you use the LiftFlow test app and contact support. LiftFlow is currently in development; features may change as testing progresses.
+
+2. Information LiftFlow handles
+
+Depending on the features you use, LiftFlow may handle:
+
+- Account details provided through Google Sign-In, including your account identifier and email address, and information Google makes available under the permissions shown during sign-in.
+- Fitness profile information you enter, such as age, height, weight, fitness goals, training experience, equipment, schedule, exercise preferences and limitations. Some fitness information may be sensitive, depending on your location and what you enter.
+- Workout data you enter, such as exercises, sets, repetitions, weights, routines, plans, workout history, notes and body measurements.
+- App settings and technical information needed to sign in, maintain your session, save data and resolve errors. Supabase and Google may process service and security logs under their own policies.
+- Messages and contact details you send to the support email address.
+
+Please do not include medical details or other sensitive information in free-text fields unless you are comfortable storing them in the app.
+
+3. How information is used
+
+Information is used to provide and maintain the app; authenticate your account; save your profile, workouts and settings; synchronize supported data when configured; display workout history and progress; respond to support requests; and protect and troubleshoot the service. 
+
+4. Storage and service providers
+
+LiftFlow stores app data on your device and uses Supabase for authentication and supported cloud storage and synchronization when configured. Google provides Google Sign-In. Supabase infrastructure for the current development project is configured in the US East (North Virginia) region; Google and other providers may process information in other locations under their own terms and privacy policies.
+
+Data sent to these providers is used to operate their respective services. Review their current privacy notices for further details. LiftFlow does not currently represent AI guidance, paid subscriptions, Apple Sign-In or other integrations as live services. If these are enabled, this policy and the relevant disclosures must be updated before use.
+
+5. Retention and deletion
+
+During testing, account and cloud information is kept until you request deletion or the operator clears test data as part of preparing LiftFlow for launch. Please keep your own copy of information you want to retain. Local data may remain on your device until you remove it or clear the app's storage. Backups, security logs and service-provider records may be retained separately under their applicable settings and policies.
+
+To request access, correction or deletion of your information, email bhargav85528552@gmail.com from the email associated with your account where possible. We may need to verify your identity before acting. The in-app account deletion integration has not yet been verified in the hosted test environment; do not assume it is available. Deletion from other devices, backups and provider systems may require additional steps. Applicable legal rights and exceptions depend on your location.
+
+
+6. Sharing and security
+
+Data may be disclosed to the service providers needed to operate the app, when you choose to share content through your device, or where required by law. The test app uses authenticated access and access controls; no internet or storage system can be guaranteed completely secure. Avoid sharing passwords, login codes or sensitive account credentials.
+
+7. Children
+
+LiftFlow's current onboarding is designed for adults aged 18 and over. If you believe a child has provided personal information, contact the email above.
+
+8. Changes and contact
+
+This policy may change as features or services change. Updated policies will be made available, with notice or renewed consent where required. Questions or requests: bhargav85528552@gmail.com.
