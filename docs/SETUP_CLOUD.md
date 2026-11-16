@@ -18,3 +18,9 @@ three checked-in SQL migrations in order. Deploy `entitlement`,
 and deployment approval. Account deletion requires signing out/in within the
 last ten minutes, exact DELETE confirmation and an online server response.
 `.env.example` documents variable names; it is not loaded or bundled by Flutter.
+
+## In-app legal review
+
+Onboarding displays `PRIVACY_TEXT_BASE64` and `TERMS_TEXT_BASE64` from the build's Dart defines inside scrollable dialogs. Add the UTF-8, base64-encoded final reviewed text of each document as JSON strings in the ignored development configuration. Both must be nonempty before onboarding consent is available. Do not use incomplete drafts or placeholder text; agree an actual version and update `AppConfig.consentVersion` when the text changes. The public `PRIVACY_URL` and `TERMS_URL` settings remain separate for other app screens and store requirements.
+
+These settings are part of the installed app, not secrets. Changes require a new build. Check the signing certificate before replacing an installed debug APK: uninstalling can erase local-only data. Verify cloud recovery before replacing it.

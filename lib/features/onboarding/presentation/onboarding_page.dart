@@ -47,9 +47,9 @@ class OnboardingPage extends ConsumerWidget {
         syncing: value.syncing,
         error: value.error,
         remoteConfigured: ref.watch(onboardingRemoteProvider).isConfigured,
-        legalConfigured: config.hasLegalConfiguration,
-        privacyUrl: config.privacyUrl,
-        termsUrl: config.termsUrl,
+        legalConfigured: config.hasInAppLegalDocuments,
+        privacyText: config.privacyText,
+        termsText: config.termsText,
         onChanged: (draft) async {
           if (ref.read(authRepositoryProvider).currentUser?.id == userId) {
             await controller.save(draft);

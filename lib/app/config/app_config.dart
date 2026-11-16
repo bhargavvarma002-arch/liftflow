@@ -15,6 +15,8 @@ class AppConfig {
     this.enableAppleSignIn = false,
     this.privacyUrl = '',
     this.termsUrl = '',
+    this.privacyText = '',
+    this.termsText = '',
   });
 
   factory AppConfig.fromEnvironment() {
@@ -42,6 +44,12 @@ class AppConfig {
       enableAppleSignIn: const bool.fromEnvironment('ENABLE_APPLE_SIGN_IN'),
       privacyUrl: const String.fromEnvironment('PRIVACY_URL'),
       termsUrl: const String.fromEnvironment('TERMS_URL'),
+      privacyText: _decodeLegalText(
+        const String.fromEnvironment('PRIVACY_TEXT_BASE64'),
+      ),
+      termsText: _decodeLegalText(
+        const String.fromEnvironment('TERMS_TEXT_BASE64'),
+      ),
     );
   }
 
@@ -55,6 +63,8 @@ class AppConfig {
     bool enableAppleSignIn = false,
     String privacyUrl = '',
     String termsUrl = '',
+    String privacyText = '',
+    String termsText = '',
   }) {
     final normalizedEnvironment = environmentValue.trim().toLowerCase();
     final environment = switch (normalizedEnvironment) {
@@ -84,6 +94,8 @@ class AppConfig {
       enableAppleSignIn: enableAppleSignIn,
       privacyUrl: privacyUrl,
       termsUrl: termsUrl,
+      privacyText: privacyText,
+      termsText: termsText,
     );
   }
 
@@ -95,8 +107,16 @@ class AppConfig {
   final bool enableAppleSignIn;
   final String privacyUrl;
   final String termsUrl;
+  final String privacyText;
+  final String termsText;
 
-  static const consentVersion = '2026-10-29';
+  bool get hasInAppLegalDocuments =>
+      privacyText.trim().isNotEmpty && termsText.trim().isNotEmpty;
+
+  static const consentVersion = String.fromEnvironment(
+    'LEGAL_CONSENT_VERSION',
+    defaultValue: '2026-10-29',
+  );
 
   bool get hasSupabaseConfiguration =>
       supabaseUrl.isNotEmpty &&
@@ -113,7 +133,8 @@ class AppConfig {
     if (supabasePublishableKey.startsWith('sb_secret_')) {
       return 'A backend secret key cannot be used in the app. Use a publishable key.';
     }
-    if (!supabasePublishableKey.startsWith('sb_publishable_') && !_isLegacyAnonKey(supabasePublishableKey)) {
+    if (!supabasePublishableKey.startsWith('sb_publishable_') &&
+        !_isLegacyAnonKey(supabasePublishableKey)) {
       return 'Use the project publishable key (sb_publishable_...) or public anon key, not a backend key.';
     }
     final redirect = Uri.tryParse(authRedirectUrl);
@@ -126,11 +147,21 @@ class AppConfig {
     return null;
   }
 
+  static String _decodeLegalText(String value) {
+    try {
+      return utf8.decode(base64.decode(value));
+    } on FormatException {
+      return '';
+    }
+  }
+
   static bool _isLegacyAnonKey(String key) {
     try {
       final parts = key.split('.');
       if (parts.length != 3 || parts.any((part) => part.isEmpty)) return false;
-      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
       // This prevents accidental use of privileged JWTs; the actual token is
       // still validated by Supabase, never trusted for identity/access here.
       return payload is Map && payload['role'] == 'anon';

@@ -25,6 +25,7 @@ class _Harness extends StatefulWidget {
     required this.initial,
     this.remoteConfigured = true,
     this.legalConfigured = true,
+    this.termsText = 'Example terms.',
     this.onComplete,
     this.onSave,
     this.saveGate,
@@ -34,6 +35,7 @@ class _Harness extends StatefulWidget {
   final OnboardingDraft initial;
   final bool remoteConfigured;
   final bool legalConfigured;
+  final String termsText;
   final Future<void> Function(OnboardingDraft)? onComplete;
   final Future<void> Function(OnboardingDraft)? onSave;
   final Future<void>? saveGate;
@@ -55,8 +57,8 @@ class _HarnessState extends State<_Harness> {
       saving: widget.saving,
       remoteConfigured: widget.remoteConfigured,
       legalConfigured: widget.legalConfigured,
-      termsUrl: widget.legalConfigured ? 'https://example.com/terms' : null,
-      privacyUrl: widget.legalConfigured ? 'https://example.com/privacy' : null,
+      termsText: widget.legalConfigured ? widget.termsText : null,
+      privacyText: widget.legalConfigured ? 'Example privacy policy.' : null,
       onChanged: (next) async {
         if (widget.saveGate != null) await widget.saveGate;
         await widget.onSave?.call(next);
@@ -77,7 +79,56 @@ Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _reviewDocuments(WidgetTester tester) async {
+  for (final title in ['Terms of Use', 'Privacy Policy']) {
+    await _tapText(tester, title);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
+  testWidgets('documents must be scrolled and reviewed before consent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _Harness(
+        initial: _reviewDraft(),
+        termsText: List.filled(100, 'A line of the terms.').join('\n'),
+      ),
+    );
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged,
+      isNull,
+    );
+    await _tapText(tester, 'Terms of Use');
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Done'))
+          .onPressed,
+      isNull,
+    );
+    await tester.drag(
+      find.byKey(const ValueKey('legal-document-scroll')),
+      const Offset(0, -100000),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged,
+      isNull,
+    );
+    await _tapText(tester, 'Privacy Policy');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged,
+      isNotNull,
+    );
+  });
+
   testWidgets('editable fields are disabled while finalization is saving', (
     tester,
   ) async {
@@ -126,6 +177,7 @@ void main() {
     await _tapText(tester, '60 minutes');
     await _tapText(tester, 'CONTINUE');
     await _tapText(tester, 'Skip for now');
+    await _reviewDocuments(tester);
     await tester.ensureVisible(find.byType(CheckboxListTile));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
@@ -462,6 +514,7 @@ void main() {
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
+      await _reviewDocuments(tester);
       final consent = find.byType(CheckboxListTile);
       await tester.ensureVisible(consent);
       await tester.tap(consent);
