@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:liftflow/app/router/app_route_guard.dart';
 import 'package:liftflow/app/router/app_route_paths.dart';
 import 'package:liftflow/app/state/app_access_state.dart';
@@ -89,6 +91,50 @@ void main() {
       );
       expect(resolveAppRedirect(access, AppRoutePaths.generatingPlan), isNull);
       expect(resolveAppRedirect(access, AppRoutePaths.today), isNull);
+    });
+
+    testWidgets('leaves restoring screen when an existing account loads', (
+      tester,
+    ) async {
+      var access = const AppAccessState(
+        isAuthenticated: false,
+        hasCompletedOnboarding: false,
+        planStatus: PlanAccessStatus.none,
+        entitlementStatus: EntitlementStatus.unknown,
+        isInitializing: true,
+      );
+      final refresh = ChangeNotifier();
+      final router = GoRouter(
+        initialLocation: AppRoutePaths.session,
+        refreshListenable: refresh,
+        redirect: (_, state) => resolveAppRedirect(access, state.uri.path),
+        routes: [
+          GoRoute(
+            path: AppRoutePaths.session,
+            builder: (_, _) => const Text('Restoring'),
+          ),
+          GoRoute(
+            path: AppRoutePaths.today,
+            builder: (_, _) => const Text('Today'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.text('Restoring'), findsOneWidget);
+      access = const AppAccessState(
+        isAuthenticated: true,
+        hasCompletedOnboarding: true,
+        planStatus: PlanAccessStatus.none,
+        entitlementStatus: EntitlementStatus.inactive,
+      );
+      refresh.notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Restoring'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+      refresh.dispose();
     });
 
     test('manual plans remain available without premium', () {

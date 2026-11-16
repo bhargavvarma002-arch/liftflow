@@ -31,7 +31,9 @@ String? resolveAppRedirect(AppAccessState access, String location) {
   }
 
   final isGatedSetupRoute =
-      isPublicRoute || location == AppRoutePaths.lockedPlan;
+      isPublicRoute ||
+      location == AppRoutePaths.session ||
+      location == AppRoutePaths.lockedPlan;
 
   return isGatedSetupRoute ? AppRoutePaths.today : null;
 }
