@@ -24,11 +24,14 @@ String? resolveAppRedirect(AppAccessState access, String location) {
         : AppRoutePaths.onboarding;
   }
 
+  // A completed profile should immediately open its real plan preview.
+  // Existing users entering from a public route still go to Today.
+  if (location == AppRoutePaths.onboarding) {
+    return AppRoutePaths.generatingPlan;
+  }
+
   final isGatedSetupRoute =
-      isPublicRoute ||
-      location == AppRoutePaths.onboarding ||
-      location == AppRoutePaths.generatingPlan ||
-      location == AppRoutePaths.lockedPlan;
+      isPublicRoute || location == AppRoutePaths.lockedPlan;
 
   return isGatedSetupRoute ? AppRoutePaths.today : null;
 }

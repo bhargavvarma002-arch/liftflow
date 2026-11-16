@@ -76,6 +76,21 @@ void main() {
       expect(resolveAppRedirect(access, AppRoutePaths.today), null);
     });
 
+    test('opens the plan preview after profile completion', () {
+      const access = AppAccessState(
+        isAuthenticated: true,
+        hasCompletedOnboarding: true,
+        planStatus: PlanAccessStatus.none,
+        entitlementStatus: EntitlementStatus.inactive,
+      );
+      expect(
+        resolveAppRedirect(access, AppRoutePaths.onboarding),
+        AppRoutePaths.generatingPlan,
+      );
+      expect(resolveAppRedirect(access, AppRoutePaths.generatingPlan), isNull);
+      expect(resolveAppRedirect(access, AppRoutePaths.today), isNull);
+    });
+
     test('manual plans remain available without premium', () {
       const access = AppAccessState(
         isAuthenticated: true,

@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/android-test-apk.yml'
+      - 'lib/app/router/**'
+      - 'lib/features/plans/**'
 permissions:
   contents: read
 jobs:

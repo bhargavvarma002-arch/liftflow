@@ -18,6 +18,7 @@ import 'package:liftflow/features/workout/application/workout_providers.dart';
 import 'package:liftflow/features/workout/presentation/screens/today_workout_screen.dart';
 import 'package:liftflow/features/auth/presentation/account_access_screen.dart';
 import 'package:liftflow/features/onboarding/presentation/onboarding_page.dart';
+import 'package:liftflow/features/plans/presentation/plans_screen.dart';
 import 'package:liftflow/features/onboarding/presentation/profile_ready_screen.dart';
 
 final routerRefreshProvider = Provider<RouterRefreshNotifier>((ref) {
@@ -61,7 +62,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutePaths.generatingPlan,
-        builder: (context, state) => const ProfileReadyScreen(),
+        builder: (context, state) => const PlansScreen(afterOnboarding: true),
       ),
       GoRoute(
         path: AppRoutePaths.lockedPlan,

@@ -52,6 +52,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Your plan preview'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'written preferences and limitations are not applied',
+          ),
+          findsOneWidget,
+        );
         await tester.scrollUntilVisible(
           find.text('Save plan'),
           600,
@@ -147,6 +153,7 @@ class _Profile extends OnboardingController {
         equipment: 'full_gym',
         trainingDays: 3,
         sessionMinutes: 45,
+        constraints: 'Avoid squats',
       ),
       completedAt: DateTime.utc(2026, 10, 1),
     ),
