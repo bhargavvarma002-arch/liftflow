@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:liftflow/app/theme/app_colors.dart';
 import 'package:liftflow/features/onboarding/domain/onboarding_draft.dart';
 import 'package:liftflow/shared/design_system/primary_lime_button.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Controlled onboarding UI. Persistence and authentication belong to its host.
 class OnboardingScreen extends StatefulWidget {
@@ -16,8 +15,8 @@ class OnboardingScreen extends StatefulWidget {
     this.error,
     required this.remoteConfigured,
     required this.legalConfigured,
-    this.privacyUrl,
-    this.termsUrl,
+    this.privacyText,
+    this.termsText,
     required this.onChanged,
     required this.onRetrySync,
     required this.onComplete,
@@ -33,8 +32,8 @@ class OnboardingScreen extends StatefulWidget {
   final String? error;
   final bool remoteConfigured;
   final bool legalConfigured;
-  final String? privacyUrl;
-  final String? termsUrl;
+  final String? privacyText;
+  final String? termsText;
   final Future<void> Function(OnboardingDraft) onChanged;
   final Future<void> Function() onRetrySync;
   final Future<void> Function(OnboardingDraft) onComplete;
@@ -61,6 +60,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _actionPending = false;
   bool _attempted = false;
   String? _localError;
+  bool _termsReviewed = false;
+  bool _privacyReviewed = false;
 
   bool get _busy => _actionPending || widget.saving;
   int get _step => _draft.step.clamp(0, OnboardingDraft.reviewStep);
@@ -68,8 +69,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _imperial => _draft.units == 'imperial';
   bool get _legalReady =>
       widget.legalConfigured &&
-      _httpsUrl(widget.privacyUrl) &&
-      _httpsUrl(widget.termsUrl);
+      (widget.privacyText?.trim().isNotEmpty ?? false) &&
+      (widget.termsText?.trim().isNotEmpty ?? false);
+  bool get _documentsReviewed => _termsReviewed && _privacyReviewed;
 
   @override
   void initState() {
@@ -180,11 +182,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return '$feet ft ${_number(total - feet * 12)} in';
   }
 
-  static bool _httpsUrl(String? value) {
-    final uri = Uri.tryParse(value ?? '');
-    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
-  }
-
   void _change(OnboardingDraft draft) {
     setState(() {
       _draft = draft;
@@ -256,26 +253,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_draft.validateStep(_step).isNotEmpty) return;
     if (!await _save() || !mounted) return;
     if (_review) {
-      if (!widget.remoteConfigured || !_legalReady) return;
+      if (!widget.remoteConfigured || !_legalReady || !_documentsReviewed) {
+        return;
+      }
       await widget.onComplete(_draft);
     } else {
       await _goTo(_step + 1);
     }
   });
 
-  Future<void> _openLegal(String? url) async {
-    try {
-      if (!_httpsUrl(url) ||
-          !await launchUrl(
-            Uri.parse(url!),
-            mode: LaunchMode.externalApplication,
-          )) {
-        throw StateError('Legal page is unavailable.');
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _localError = 'This legal page could not be opened.');
-      }
+  Future<void> _openLegal({required bool terms}) async {
+    final reviewed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _LegalDocumentDialog(
+        title: terms ? 'Terms of Use' : 'Privacy Policy',
+        text: terms ? widget.termsText! : widget.privacyText!,
+      ),
+    );
+    if (reviewed == true && mounted) {
+      setState(() {
+        if (terms) {
+          _termsReviewed = true;
+        } else {
+          _privacyReviewed = true;
+        }
+      });
     }
   }
 
@@ -301,7 +303,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         actions: [
           if (widget.onClose != null)
-            IconButton(tooltip: 'Close profile editor', icon: const Icon(Icons.close), onPressed: _busy ? null : () => _action(() async { if (await _save()) await widget.onClose?.call(); })),
+            IconButton(
+              tooltip: 'Close profile editor',
+              icon: const Icon(Icons.close),
+              onPressed: _busy
+                  ? null
+                  : () => _action(() async {
+                      if (await _save()) await widget.onClose?.call();
+                    }),
+            ),
           IconButton(
             tooltip: 'Save answers',
             onPressed: _busy
@@ -445,6 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 (_review &&
                                     (!widget.remoteConfigured ||
                                         !_legalReady ||
+                                        !_documentsReviewed ||
                                         !_draft.consent))
                             ? null
                             : _continue,
@@ -604,31 +615,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ..._choices(
         {for (var day = 2; day <= 6; day++) '$day': '$day days per week'},
         _draft.trainingDays?.toString(),
-        (value) => _change(_draft.copyWith(trainingDays: int.parse(value), preferredDays: const [])),
+        (value) => _change(
+          _draft.copyWith(
+            trainingDays: int.parse(value),
+            preferredDays: const [],
+          ),
+        ),
       ),
       const SizedBox(height: 12),
       const Text('Preferred days (optional)'),
-      const Text('Choose your training days, or leave all unselected for a flexible schedule.'),
-      Wrap(spacing: 8, children: [
-        for (var day = 1; day <= 7; day++) FilterChip(
-          key: ValueKey('preferred-day-$day'),
-          label: Text(_dayNames[day - 1]),
-          selected: _draft.preferredDays.contains(day),
-          onSelected: _busy ? null : (selected) {
-            final days = [..._draft.preferredDays];
-            selected ? days.add(day) : days.remove(day);
-            days.sort();
-            _change(_draft.copyWith(preferredDays: days));
-          },
-        ),
-      ]),
+      const Text(
+        'Choose your training days, or leave all unselected for a flexible schedule.',
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (var day = 1; day <= 7; day++)
+            FilterChip(
+              key: ValueKey('preferred-day-$day'),
+              label: Text(_dayNames[day - 1]),
+              selected: _draft.preferredDays.contains(day),
+              onSelected: _busy
+                  ? null
+                  : (selected) {
+                      final days = [..._draft.preferredDays];
+                      selected ? days.add(day) : days.remove(day);
+                      days.sort();
+                      _change(_draft.copyWith(preferredDays: days));
+                    },
+            ),
+        ],
+      ),
       const SizedBox(height: 16),
-      OutlinedButton.icon(key: const ValueKey('training-start-date'),
+      OutlinedButton.icon(
+        key: const ValueKey('training-start-date'),
         onPressed: _busy ? null : _selectStartDate,
         icon: const Icon(Icons.calendar_month),
-        label: Text(_draft.startDate == null ? 'Choose a start date (optional)' : 'Start date: ${_draft.startDate}'),
+        label: Text(
+          _draft.startDate == null
+              ? 'Choose a start date (optional)'
+              : 'Start date: ${_draft.startDate}',
+        ),
       ),
-      if (_draft.startDate != null) TextButton(onPressed: _busy ? null : () => _change(_draft.copyWith(startDate: null)), child: const Text('Use next available day')),
+      if (_draft.startDate != null)
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => _change(_draft.copyWith(startDate: null)),
+          child: const Text('Use next available day'),
+        ),
     ],
     6 => _choices(
       {
@@ -639,10 +674,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       (value) => _change(_draft.copyWith(sessionMinutes: int.parse(value))),
     ),
     7 => [
-      OutlinedButton.icon(onPressed: _busy || widget.exerciseOptions.isEmpty ? null : () => _selectExercises(excluded: false), icon: const Icon(Icons.favorite_border), label: Text('Favorite exercises (${_draft.preferredExercises.length})')),
+      OutlinedButton.icon(
+        onPressed: _busy || widget.exerciseOptions.isEmpty
+            ? null
+            : () => _selectExercises(excluded: false),
+        icon: const Icon(Icons.favorite_border),
+        label: Text('Favorite exercises (${_draft.preferredExercises.length})'),
+      ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(onPressed: _busy || widget.exerciseOptions.isEmpty ? null : () => _selectExercises(excluded: true), icon: const Icon(Icons.block), label: Text('Exercises to exclude (${_draft.excludedExercises.length})')),
-      if (widget.exerciseOptions.isEmpty) const Text('Exercise choices will be available when the library loads.'),
+      OutlinedButton.icon(
+        onPressed: _busy || widget.exerciseOptions.isEmpty
+            ? null
+            : () => _selectExercises(excluded: true),
+        icon: const Icon(Icons.block),
+        label: Text(
+          'Exercises to exclude (${_draft.excludedExercises.length})',
+        ),
+      ),
+      if (widget.exerciseOptions.isEmpty)
+        const Text(
+          'Exercise choices will be available when the library loads.',
+        ),
       const SizedBox(height: 16),
       TextField(
         key: const ValueKey('constraints-field'),
@@ -660,7 +712,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onChanged: (value) => _change(_draft.copyWith(constraints: value)),
       ),
       const SizedBox(height: 12),
-      const Text('For an injury or medical concern, consult a qualified professional. Exercise preferences are not a medical prescription.'),
+      const Text(
+        'For an injury or medical concern, consult a qualified professional. Exercise preferences are not a medical prescription.',
+      ),
     ],
     _ => _reviewContent(),
   };
@@ -763,17 +817,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : '${_draft.sessionMinutes} minutes',
       6,
     ),
-    if (_draft.preferredDays.isNotEmpty) _reviewRow('Preferred days', _draft.preferredDays.map((day) => day >= 1 && day <= 7 ? _dayNames[day - 1] : '?').join(', '), 5),
-    if (_draft.startDate != null) _reviewRow('Start date', _draft.startDate!, 5),
-    if (_draft.preferredExercises.isNotEmpty) _reviewRow('Favorite exercises', _exerciseNames(_draft.preferredExercises), 7),
-    if (_draft.excludedExercises.isNotEmpty) _reviewRow('Excluded exercises', _exerciseNames(_draft.excludedExercises), 7),
+    if (_draft.preferredDays.isNotEmpty)
+      _reviewRow(
+        'Preferred days',
+        _draft.preferredDays
+            .map((day) => day >= 1 && day <= 7 ? _dayNames[day - 1] : '?')
+            .join(', '),
+        5,
+      ),
+    if (_draft.startDate != null)
+      _reviewRow('Start date', _draft.startDate!, 5),
+    if (_draft.preferredExercises.isNotEmpty)
+      _reviewRow(
+        'Favorite exercises',
+        _exerciseNames(_draft.preferredExercises),
+        7,
+      ),
+    if (_draft.excludedExercises.isNotEmpty)
+      _reviewRow(
+        'Excluded exercises',
+        _exerciseNames(_draft.excludedExercises),
+        7,
+      ),
     _reviewRow(
       'Preferences',
       _draft.constraints.trim().isEmpty ? 'None added' : _draft.constraints,
       7,
     ),
     const SizedBox(height: 16),
-    if (widget.editing) const Text('Changes apply to future training suggestions. Existing plans and completed workouts keep their original details; review your plan after changing goals, equipment or schedule.'),
+    if (widget.editing)
+      const Text(
+        'Changes apply to future training suggestions. Existing plans and completed workouts keep their original details; review your plan after changing goals, equipment or schedule.',
+      ),
     const Text(
       'Training suggestions are general fitness information, not medical advice. You can edit these answers later.',
     ),
@@ -782,15 +857,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       spacing: 12,
       children: [
         TextButton(
-          onPressed: _httpsUrl(widget.termsUrl)
-              ? () => _openLegal(widget.termsUrl)
-              : null,
+          onPressed: _legalReady ? () => _openLegal(terms: true) : null,
           child: const Text('Terms of Use'),
         ),
         TextButton(
-          onPressed: _httpsUrl(widget.privacyUrl)
-              ? () => _openLegal(widget.privacyUrl)
-              : null,
+          onPressed: _legalReady ? () => _openLegal(terms: false) : null,
           child: const Text('Privacy Policy'),
         ),
       ],
@@ -799,13 +870,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       value: _draft.consent,
-      onChanged: _busy || !_legalReady || !widget.remoteConfigured
+      onChanged:
+          _busy ||
+              !_legalReady ||
+              !_documentsReviewed ||
+              !widget.remoteConfigured
           ? null
           : (value) => _change(_draft.copyWith(consent: value ?? false)),
       title: const Text(
         'I agree to the Terms of Use and acknowledge the Privacy Policy.',
       ),
     ),
+    if (_legalReady && !_documentsReviewed)
+      const Text('Open both documents and scroll to the end to continue.'),
     if (!_legalReady)
       const Text(
         'The Terms and Privacy Policy must be available before you can finish.',
@@ -849,39 +926,105 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   static const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  String _exerciseNames(List<String> ids) => ids.map((id) => widget.exerciseOptions[id] ?? 'Previously selected exercise').join(', ');
+  String _exerciseNames(List<String> ids) => ids
+      .map((id) => widget.exerciseOptions[id] ?? 'Previously selected exercise')
+      .join(', ');
 
   Future<void> _selectStartDate() async {
     final now = DateTime.now();
     final stored = DateTime.tryParse(_draft.startDate ?? '');
-    final date = await showDatePicker(context: context,
+    final date = await showDatePicker(
+      context: context,
       initialDate: stored ?? now,
-      firstDate: DateTime(2020), lastDate: DateTime(now.year + 10, 12, 31));
-    if (date != null && mounted) _change(_draft.copyWith(startDate: date.toIso8601String().substring(0, 10)));
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 10, 12, 31),
+    );
+    if (date != null && mounted) {
+      _change(
+        _draft.copyWith(startDate: date.toIso8601String().substring(0, 10)),
+      );
+    }
   }
 
   Future<void> _selectExercises({required bool excluded}) async {
-    final selected = (excluded ? _draft.excludedExercises : _draft.preferredExercises).toSet();
+    final selected =
+        (excluded ? _draft.excludedExercises : _draft.preferredExercises)
+            .toSet();
     var search = '';
-    final result = await showDialog<List<String>>(context: context, builder: (context) => StatefulBuilder(builder: (context, update) {
-      final options = widget.exerciseOptions.entries.where((entry) => entry.value.toLowerCase().contains(search.toLowerCase())).toList();
-      return AlertDialog(
-        title: Text(excluded ? 'Exclude exercises' : 'Favorite exercises'),
-        content: SizedBox(width: 440, height: 420, child: Column(children: [
-          TextField(decoration: const InputDecoration(labelText: 'Search exercises'), onChanged: (value) => update(() => search = value)),
-          Expanded(child: ListView.builder(itemCount: options.length, itemBuilder: (context, index) {
-            final option = options[index];
-            return CheckboxListTile(title: Text(option.value), value: selected.contains(option.key), onChanged: (value) => update(() { value == true ? selected.add(option.key) : selected.remove(option.key); }));
-          })),
-        ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, selected.toList()..sort()), child: const Text('Use selection'))],
-      );
-    }));
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          final options = widget.exerciseOptions.entries
+              .where(
+                (entry) =>
+                    entry.value.toLowerCase().contains(search.toLowerCase()),
+              )
+              .toList();
+          return AlertDialog(
+            title: Text(excluded ? 'Exclude exercises' : 'Favorite exercises'),
+            content: SizedBox(
+              width: 440,
+              height: 420,
+              child: Column(
+                children: [
+                  TextField(
+                    decoration: const InputDecoration(
+                      labelText: 'Search exercises',
+                    ),
+                    onChanged: (value) => update(() => search = value),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options[index];
+                        return CheckboxListTile(
+                          title: Text(option.value),
+                          value: selected.contains(option.key),
+                          onChanged: (value) => update(() {
+                            value == true
+                                ? selected.add(option.key)
+                                : selected.remove(option.key);
+                          }),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(context, selected.toList()..sort()),
+                child: const Text('Use selection'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
     if (!mounted || result == null) return;
-    _change(excluded
-      ? _draft.copyWith(excludedExercises: result, preferredExercises: _draft.preferredExercises.where((id) => !result.contains(id)).toList())
-      : _draft.copyWith(preferredExercises: result, excludedExercises: _draft.excludedExercises.where((id) => !result.contains(id)).toList()));
+    _change(
+      excluded
+          ? _draft.copyWith(
+              excludedExercises: result,
+              preferredExercises: _draft.preferredExercises
+                  .where((id) => !result.contains(id))
+                  .toList(),
+            )
+          : _draft.copyWith(
+              preferredExercises: result,
+              excludedExercises: _draft.excludedExercises
+                  .where((id) => !result.contains(id))
+                  .toList(),
+            ),
+    );
   }
 
   static const _titles = [
@@ -906,4 +1049,68 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'This step is optional. Tell us about movements to avoid or exercise preferences.',
     'Check your answers and edit anything before saving.',
   ];
+}
+
+class _LegalDocumentDialog extends StatefulWidget {
+  const _LegalDocumentDialog({required this.title, required this.text});
+  final String title;
+  final String text;
+
+  @override
+  State<_LegalDocumentDialog> createState() => _LegalDocumentDialogState();
+}
+
+class _LegalDocumentDialogState extends State<_LegalDocumentDialog> {
+  final _controller = ScrollController();
+  bool _reachedEnd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_checkEnd);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkEnd());
+  }
+
+  void _checkEnd() {
+    if (mounted &&
+        _controller.hasClients &&
+        !_reachedEnd &&
+        _controller.position.maxScrollExtent - _controller.position.pixels <=
+            2) {
+      setState(() => _reachedEnd = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: double.maxFinite,
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          key: const ValueKey('legal-document-scroll'),
+          controller: _controller,
+          child: SelectableText(widget.text),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Close'),
+      ),
+      TextButton(
+        onPressed: _reachedEnd ? () => Navigator.pop(context, true) : null,
+        child: const Text('Done'),
+      ),
+    ],
+  );
 }

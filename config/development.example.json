@@ -8,5 +8,7 @@
   "REVENUECAT_ANDROID_PUBLIC_KEY": "",
   "REVENUECAT_IOS_PUBLIC_KEY": "",
   "PRIVACY_URL": "",
-  "TERMS_URL": ""
+  "TERMS_URL": "",
+  "PRIVACY_TEXT": "",
+  "TERMS_TEXT": ""
 }
