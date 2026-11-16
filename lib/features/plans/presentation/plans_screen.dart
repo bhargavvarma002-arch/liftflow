@@ -2,6 +2,8 @@ import 'package:liftflow/core/auth/account_bound_screen.dart';
 import 'package:liftflow/features/plans/presentation/routine_editor_screen.dart';
 import 'package:liftflow/features/workout/presentation/screens/quick_workout_builder.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liftflow/app/router/app_route_paths.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liftflow/core/database/database_providers.dart';
 import 'package:liftflow/features/auth/application/auth_providers.dart';
@@ -14,7 +16,8 @@ import 'package:liftflow/features/workout/application/workout_providers.dart';
 import 'package:liftflow/features/workout/domain/models/workout_plan.dart';
 
 class PlansScreen extends ConsumerStatefulWidget {
-  const PlansScreen({super.key});
+  const PlansScreen({super.key, this.afterOnboarding = false});
+  final bool afterOnboarding;
   @override
   ConsumerState<PlansScreen> createState() => _PlansScreenState();
 }
@@ -172,6 +175,12 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
             const Text(
               'A four-week rules-based draft using your schedule and available equipment. Starting weights are yours to choose.',
             ),
+            if (draft.constraints.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Your written preferences and limitations are not applied automatically. Review the plan and avoid exercises that do not suit you.',
+              ),
+            ],
             const SizedBox(height: 16),
             if (!entitled)
               const Text(
@@ -237,6 +246,17 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         ],
       ),
       body: body,
+      bottomNavigationBar: widget.afterOnboarding
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton(
+                  onPressed: () => context.go(AppRoutePaths.today),
+                  child: const Text('Continue to workouts'),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
