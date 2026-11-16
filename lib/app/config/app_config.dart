@@ -44,8 +44,12 @@ class AppConfig {
       enableAppleSignIn: const bool.fromEnvironment('ENABLE_APPLE_SIGN_IN'),
       privacyUrl: const String.fromEnvironment('PRIVACY_URL'),
       termsUrl: const String.fromEnvironment('TERMS_URL'),
-      privacyText: const String.fromEnvironment('PRIVACY_TEXT'),
-      termsText: const String.fromEnvironment('TERMS_TEXT'),
+      privacyText: _decodeLegalText(
+        const String.fromEnvironment('PRIVACY_TEXT_BASE64'),
+      ),
+      termsText: _decodeLegalText(
+        const String.fromEnvironment('TERMS_TEXT_BASE64'),
+      ),
     );
   }
 
@@ -141,6 +145,14 @@ class AppConfig {
       return 'Configure a secure, registered authentication callback URL.';
     }
     return null;
+  }
+
+  static String _decodeLegalText(String value) {
+    try {
+      return utf8.decode(base64.decode(value));
+    } on FormatException {
+      return '';
+    }
   }
 
   static bool _isLegacyAnonKey(String key) {
